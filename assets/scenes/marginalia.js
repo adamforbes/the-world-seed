@@ -57,8 +57,8 @@
   // read as drawn in dark ink there too, kept at 3:1 against the paper; every
   // other ink is at least that, except 'k', which is always edged in ink.
   const INKS = {
-    dark: { '#': '#5d6779', faint: '#e6dfcf', r: QUD.dark.R, b: QUD.dark.B, g: '#b8864e', v: QUD.dark.g, m: '#a9493a', p: '#e89a80', k: '#433a31', o: '#eeb041', e: '#5d6779', n: '#9a958a', u: '#8a6a45', w: '#fffaf0', glint: '#e6bf85', flash: '#ffffff', paper: QUD.dark.paper },
-    light: { '#': QUD.light.Y, faint: QUD.light.Y, r: QUD.light.R, b: QUD.light.B, g: '#9a6a2c', v: QUD.light.g, m: '#7d2c1e', p: '#e0937a', k: QUD.light.Y, o: '#d8941e', e: QUD.light.Y, n: '#8d8371', u: '#6b4a2a', w: '#fffdf8', glint: '#cf9d55', flash: '#ffffff', paper: QUD.light.paper },
+    dark: { '#': '#5d6779', faint: '#e6dfcf', r: QUD.dark.R, b: QUD.dark.B, g: '#b8864e', v: QUD.dark.g, m: '#a9493a', p: '#e89a80', k: '#433a31', o: '#eeb041', e: '#5d6779', n: '#9a958a', u: '#a8916c', w: '#fffaf0', glint: '#e6bf85', flash: '#ffffff', paper: QUD.dark.paper },
+    light: { '#': QUD.light.Y, faint: QUD.light.Y, r: QUD.light.R, b: QUD.light.B, g: '#9a6a2c', v: QUD.light.g, m: '#7d2c1e', p: '#e0937a', k: QUD.light.Y, o: '#d8941e', e: QUD.light.Y, n: '#8d8371', u: '#9c8462', w: '#fffdf8', glint: '#cf9d55', flash: '#ffffff', paper: QUD.light.paper },
   };
   // Faint ink is ink at 38% on the paper, mixed in advance so it's solid:
   // where figures overlap, one doesn't show through the other.
@@ -1211,13 +1211,13 @@
         p.px(a[0] + palm[0] * (radii[i] - 0.5), a[1] + palm[1] * (radii[i] - 0.5), '#');
       }
       // The nail: a long, dirty brown plate along the back of the last joint,
-      // thick enough to show in profile, running on past the fingertip and
-      // curling down to a sharp point, like a claw.
+      // thick enough to show in profile, running a little past the fingertip
+      // to a sharp, slightly curved point.
       const { a, b, d, back, palm, L } = seg(2);
-      for (let t = L * 0.2; t <= L + 3.2; t += 0.4) {
-        const past = Math.max(0, t - L), curl = past * past * 0.22;
+      for (let t = L * 0.25; t <= L + 1.8; t += 0.4) {
+        const past = Math.max(0, t - L), curl = past * past * 0.12;
         const x = a[0] + d[0] * t + palm[0] * curl, y = a[1] + d[1] * t + palm[1] * curl;
-        const thick = past < 1.4 ? 2 : past < 2.4 ? 1 : 0;
+        const thick = past < 0.6 ? 2 : past < 1.3 ? 1 : 0;
         p.px(x + back[0] * (0.6 + thick * 0.8 + 0.6), y + back[1] * (0.6 + thick * 0.8 + 0.6), '#');
         for (let k = 0; k <= thick; k++) p.px(x + back[0] * (0.6 + k * 0.8), y + back[1] * (0.6 + k * 0.8), 'u');
         if (past > 0.4) p.px(x + palm[0] * 0.6, y + palm[1] * 0.6, '#');
