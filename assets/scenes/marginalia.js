@@ -1161,10 +1161,11 @@
       if (a < SNAP + 10) return -0.4 * Math.cos(((a - SNAP - 2) / 8) * Math.PI * 1.5) * (1 - (a - SNAP - 2) / 8);
       return 0;
     }
-    // The finger: three bones, knuckled, with a gold cap at its cut end, a gold
-    // ring, and a long nail. Each joint bends by `curl`.
+    // The finger, seen from the back: three joints of a withered finger in
+    // pale flesh, swelling at the knuckles and creased across them, with a
+    // pale nail at the tip. Each joint bends by `curl`.
     function finger(p, cx, cy, th, curl) {
-      const lens = [5, 4, 4], radii = [1.7, 1.45, 1.2], pts = [[0, 0]];
+      const lens = [5, 4, 4], radii = [2, 1.85, 1.65], pts = [[0, 0]];
       let ang = th;
       lens.forEach((L, i) => {
         if (i) ang += curl;
@@ -1174,28 +1175,36 @@
       // Centred on its middle, so it turns about itself.
       const mx = pts.reduce((s, q) => s + q[0], 0) / pts.length, my = pts.reduce((s, q) => s + q[1], 0) / pts.length;
       const P = pts.map(([x, y]) => [cx + x - mx, cy + y - my]);
-      for (const [grow, ink] of [[1, '#'], [0, 'w']]) for (let i = 0; i < 3; i++) {
+      const disc = (x, y, r, ink) => {
+        const e = Math.ceil(r);
+        for (let oy = -e; oy <= e; oy++) for (let ox = -e; ox <= e; ox++) if (ox * ox + oy * oy <= r * r) p.px(x + ox, y + oy, ink);
+      };
+      // Its width along each joint: a swelling at the knuckles, a taper to
+      // the tip.
+      const width = (i, k) => radii[i] + (k < 0.2 && i > 0 ? 0.35 : 0);
+      for (const [grow, ink] of [[1, '#'], [0, 'p']]) for (let i = 0; i < 3; i++) {
         const [a, b] = [P[i], P[i + 1]], n = 10;
-        for (let k = 0; k <= n; k++) {
-          const x = lerp(a[0], b[0], k / n), y = lerp(a[1], b[1], k / n), r = radii[i] + grow - (i === 2 ? (k / n) * 0.5 : 0), e = Math.ceil(r);
-          for (let oy = -e; oy <= e; oy++) for (let ox = -e; ox <= e; ox++) if (ox * ox + oy * oy <= r * r) p.px(x + ox, y + oy, ink);
-        }
+        for (let k = 0; k <= n; k++) disc(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), width(i, k / n) + grow, ink);
       }
-      // Its shaded underside, creases across the knuckles, the ring, the gold
-      // cap and a gilded nail.
-      for (let i = 0; i < 3; i++) {
-        const [a, b] = [P[i], P[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, nx = -dy / m, ny = dx / m;
-        for (let k = 1; k < 5; k++) p.px(lerp(a[0], b[0], k / 5) - nx * (radii[i] - 0.4), lerp(a[1], b[1], k / 5) - ny * (radii[i] - 0.4), 'f');
+      const seg = (i) => {
+        const [a, b] = [P[i], P[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
+        return { a, b, d: [dx / m, dy / m], n: [-dy / m, dx / m] };
+      };
+      // Creases across the knuckles.
+      for (const i of [1, 2]) {
+        const { a, d, n } = seg(i);
+        for (const off of [0.6, 1.4]) for (const t of [-1, 0, 1]) p.px(a[0] + d[0] * (off - 0.6) + n[0] * t, a[1] + d[1] * (off - 0.6) + n[1] * t, 'm', off < 1 ? 0.75 : 0.45);
       }
-      for (const [q, r] of [[P[1], 1.5], [P[2], 1.3]]) {
-        const d = [Math.cos(th), Math.sin(th)];
-        for (const s of [-1, 1]) p.px(q[0] - d[1] * r * s * 0.7, q[1] + d[0] * r * s * 0.7, '#');
+      // The nail: a pale plate on the last joint, a cuticle line where it
+      // starts, and its end just past the fingertip.
+      const { a, b, d, n } = seg(2), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let t = L * 0.3; t <= L + 0.9; t += 0.5) for (const o of [-1, 0, 1]) {
+        p.px(a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o, t < L * 0.3 + 0.5 ? 'm' : t > L + 0.4 ? (o ? '#' : 'w') : 'w');
       }
-      const tipd = [P[3][0] - P[2][0], P[3][1] - P[2][1]], tm = Math.hypot(...tipd) || 1, tn = [-tipd[1] / tm, tipd[0] / tm];
-      for (const k of [0.6, 1.4]) p.px(P[3][0] - (tipd[0] / tm) * k + tn[0] * 0.8, P[3][1] - (tipd[1] / tm) * k + tn[1] * 0.8, 'g');
-      const ring = [lerp(P[0][0], P[1][0], 0.6), lerp(P[0][1], P[1][1], 0.6)], d0 = [Math.cos(th), Math.sin(th)];
-      for (let k = -2; k <= 2; k++) p.px(ring[0] - d0[1] * k * 0.8, ring[1] + d0[0] * k * 0.8, Math.abs(k) === 2 ? '#' : 'g');
-      for (let k = -2; k <= 2; k++) p.px(P[0][0] - d0[1] * k * 0.8, P[0][1] + d0[0] * k * 0.8, 'g');
+      p.px(b[0] + d[0] * 1.6, b[1] + d[1] * 1.6, '#');
+      // The severed end: a dark stump.
+      const s0 = seg(0);
+      for (const o of [-1, 0, 1]) p.px(s0.a[0] - s0.d[0] * 0.8 + s0.n[0] * o, s0.a[1] - s0.d[1] * 0.8 + s0.n[1] * o, 'm');
     }
 
     drollery('relics', {
