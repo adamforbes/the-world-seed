@@ -1184,33 +1184,47 @@
         const a = calm ? -1 : step - st.castAt, casting = a >= 0 && a < CAST;
         const burst = casting && a >= SNAP ? a - SNAP : -1;
         // Clenching, the whole jar trembles; at the snap the lid jumps and
-        // clatters back down, and the gold flashes.
+        // clatters back down, and the gold darkens to old blood.
         const shake = casting && a >= 2 && a < SNAP + 3 ? (step % 2 ? 1 : -1) : 0;
         const lidUp = burst >= 0 && burst < 6 ? [3, 3, 1, 0, 1, 0][burst] : 0;
-        const gold = burst >= 0 && burst < 4 ? { g: 'glint' } : {};
+        const gold = burst >= 0 && burst < 5 ? { g: 'm', o: 'm' } : {};
         const bob = calm ? 0 : Math.round(Math.sin((step / 64) * TAU));
 
-        // The power radiating out: a glow, rays and rings, inside REACH.
+        // The power radiating out, and it's an evil one: a blood-dark glow,
+        // jagged crackles of black and red, broken rings, and curls of maroon
+        // smoke, all inside REACH.
         if (burst >= 0 && burst < 26) {
           const k = 1 - burst / 26;
-          p.glow(CX, CY, REACH, 'g', 0.5 * k);
-          for (let i = 0; i < 14; i++) {
-            if ((i + (step >> 1)) % 4 === 0) continue;
-            const th = (i / 14) * TAU + 0.2, len = Math.min(3 + burst * 2.5, i % 2 ? 5 : 8);
-            for (let r = 14; r < 14 + len && r <= REACH; r++) p.px(CX + Math.cos(th) * r, CY + Math.sin(th) * r, i % 2 ? 'r' : 'g', k + 0.3);
+          p.glow(CX, CY, REACH, 'm', 0.6 * k);
+          for (let i = 0; i < 12; i++) {
+            if ((i + (step >> 1)) % 3 === 0) continue;
+            const th = (i / 12) * TAU + 0.25, len = Math.min(3 + burst * 2.5, i % 2 ? 6 : 8);
+            for (let r = 13; r < 13 + len && r <= REACH; r++) {
+              const jag = (R('jag', i, r, step >> 1) - 0.5) * 2.4;
+              p.px(CX + Math.cos(th) * r - Math.sin(th) * jag, CY + Math.sin(th) * r + Math.cos(th) * jag, r > 13 + len - 2 ? 'r' : i % 2 ? 'k' : 'm', k + 0.3);
+            }
           }
-          for (const [ring, ink] of [[13 + burst * 0.9, 'g'], [9 + burst * 0.9, 'b']]) {
+          for (const [ring, ink] of [[13 + burst * 0.9, 'm'], [9 + burst * 0.9, 'k']]) {
             if (ring < 13 || ring > REACH) continue;
             for (let i = 0; i < 80; i++) {
+              if ((i >> 2) % 3 === 0) continue;
               const th = (i / 80) * TAU;
               p.px(CX + Math.cos(th) * ring, CY + Math.sin(th) * ring, ink, k * clamp((REACH - ring) / 4));
             }
           }
         }
+        if (burst >= 0 && burst < 34) for (let w = 0; w < 4; w++) {
+          const t = burst - w * 3;
+          if (t < 0 || t > 22) continue;
+          const side = w % 2 ? 1 : -1, x = CX + side * (6 + t * 0.5 + Math.sin(t * 0.45 + w) * 2.5), y = LIDY + 2 - t * 0.2 + (w > 1 ? 30 : 0) - (w > 1 ? t * 0.6 : 0);
+          for (let q = 0; q < 3; q++) p.px(x + side * q * 0.6, y + q, q ? 'm' : 'k', (1 - t / 22) * 0.9);
+        }
         const all = p.capture(() => {
           // The liquid, tinted, glowing as the power goes through it.
           for (let y = GLASS[0] + 1; y <= GLASS[1]; y++) for (let x = IN[0]; x <= IN[1]; x++) {
-            p.px(x, y, burst >= 0 && burst < 14 ? 'o' : 'v', burst >= 0 && burst < 14 ? 0.45 * (1 - burst / 14) + 0.2 : y === GLASS[0] + 1 ? 0.4 : 0.2);
+            // At the snap the liquid turns to blood, darkest at the bottom.
+            const blood = burst >= 0 && burst < 16;
+            p.px(x, y, blood ? (y > GLASS[1] - 8 + Math.round(Math.sin(x * 0.7 + step * 0.6) * 1.5) ? 'k' : 'm') : 'v', blood ? 0.65 * (1 - burst / 16) + 0.2 : y === GLASS[0] + 1 ? 0.4 : 0.2);
           }
           // Bubbles rising, and a rush of them at the snap.
           const n = burst >= 0 && burst < 16 ? 12 : 4;
@@ -1218,7 +1232,7 @@
             const speed = i < 4 ? 0.25 : 1.2, life = (GLASS[1] - GLASS[0]) / speed;
             const t = ((step - (i < 4 ? 0 : st.castAt + SNAP)) * speed + R('bub', i) * (GLASS[1] - GLASS[0])) % (GLASS[1] - GLASS[0]);
             if (i >= 4 && (burst < 0 || burst * 1.2 > life)) continue;
-            p.px(IN[0] + 1 + R('bx', i) * (IN[1] - IN[0] - 2) + Math.sin(t * 0.4 + i) * 0.8, GLASS[1] - t, 'w', 0.7);
+            p.px(IN[0] + 1 + R('bx', i) * (IN[1] - IN[0] - 2) + Math.sin(t * 0.4 + i) * 0.8, GLASS[1] - t, i >= 4 ? 'r' : 'w', 0.7);
           }
           finger(p, CX, CY + bob, st.th, curlAt(a));
           // A shine down the glass.
