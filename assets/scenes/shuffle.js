@@ -5,8 +5,12 @@
 // for the Ace, all inside a tarot frame. Each Era's deck has its own back in
 // its own colour.
 //
-// Unlike the tile scenes, the cards move freely and smoothly: they sway at
-// rest, lift and lean toward the pointer, squash and pop when flipped. Now and
+// The cards move freely and smoothly, but they stay pixel art with one pixel
+// size (two canvas pixels, like the map's tiles): the table is drawn at that
+// size and every card is sampled into it, never blended, so a turned card
+// shows stepped edges instead of blur. They bob a pixel at rest, lift and lean
+// back from the pointer in depth, and turn over in perspective when flipped,
+// shading a dithered step as they turn from the light. Now and
 // then the table gathers itself up: every card flips face down, then they all
 // jump home at once and stack, bottom card first, into four piles (♥ Myth,
 // ♦ Antiquity, ♣ Ruin, ♠ Promise), and the top card of each turns up. Then a
@@ -31,8 +35,8 @@
   const TOP = REACH + 22, BOTTOM = H - REACH - 14;   // where a card's centre may go
 
   const PALETTES = {
-    dark: { paper: '#1b1a17', shadow: 'rgba(0, 0, 0, 0.5)', puff: '#b1c9c3', glow: ['#e07a90', '#e0b155', '#a7b56f', '#86a6e0'] },
-    light: { paper: '#f7f3ea', shadow: 'rgba(40, 30, 20, 0.24)', puff: '#7c8f8a', glow: ['#b4415a', '#a8741a', '#5f6b3a', '#3d5f9a'] },
+    dark: { paper: '#1b1a17', shadow: 0.5, puff: '#b1c9c3', glow: ['#e07a90', '#e0b155', '#a7b56f', '#86a6e0'] },
+    light: { paper: '#f7f3ea', shadow: 0.85, puff: '#7c8f8a', glow: ['#b4415a', '#a8741a', '#5f6b3a', '#3d5f9a'] },
   };
 
   // The cards are physical: the same in both themes.
@@ -49,24 +53,66 @@
 
   // ---------- Drawing a card ----------
 
+  // A card is pixel art with one pixel size: a card pixel is PX canvas
+  // pixels, like the map's tiles. The table is drawn at that size too, so a
+  // turned or tilted card is sampled, never blended (see rasterCard).
+  const PX = 2, LW = W / PX, LH = H / PX;
+  const TW = CW / PX, TH = CH / PX;          // a card in card pixels: 56 × 88
+
   const blankCanvas = (w, h) => Object.assign(document.createElement('canvas'), { width: w, height: h });
-  function glyph(x, name, fg, dt, cx, cy, scale = 2, flip = false) {
+  // A glyph at a whole-number scale, its corner on a whole pixel.
+  function glyph(x, name, fg, dt, cx, cy, scale = 1, flip = false) {
     const img = sprite(name, fg, dt || fg), w = 8 * scale, h = 12 * scale;
     x.save();
-    x.translate(Math.round(cx), Math.round(cy));
-    if (flip) x.scale(1, -1);
-    x.drawImage(img, -w / 2, -h / 2, w, h);
+    x.imageSmoothingEnabled = false;
+    x.translate(Math.round(cx - w / 2), Math.round(cy - h / 2));
+    if (flip) { x.translate(0, h); x.scale(1, -1); }
+    x.drawImage(img, 0, 0, w, h);
     x.restore();
   }
-  const outline = (x) => { x.beginPath(); x.roundRect(1, 1, CW - 2, CH - 2, 10); };
-  function frame(x, ink) {
-    x.strokeStyle = ink;
-    x.lineWidth = 2;
-    x.strokeRect(7, 7, CW - 14, CH - 14);
+  // Marks too small for a glyph cell: the corner indices and the Ace's rays.
+  const MINI = {
+    heart: ['##.##', '#####', '#####', '.###.', '..#..'],
+    crystal: ['..#..', '.###.', '#####', '.###.', '..#..'],
+    club: ['.###.', '.###.', '#####', '#####', '..#..', '.###.'],
+    spade: ['..#..', '.###.', '#####', '#####', '..#..', '.###.'],
+    plus: ['.#.', '###', '.#.'],
+    dot: ['##', '##'],
+  };
+  function mini(x, name, ink, cx, cy, flip = false) {
+    const rows = MINI[name], h = rows.length, w = rows[0].length;
+    const ox = Math.round(cx - w / 2), oy = Math.round(cy - h / 2);
     x.fillStyle = ink;
-    for (let i = 14; i < CW - 13; i += 4) { x.fillRect(i, 12, 1, 1); x.fillRect(i, CH - 13, 1, 1); }
-    for (let j = 14; j < CH - 13; j += 4) { x.fillRect(12, j, 1, 1); x.fillRect(CW - 13, j, 1, 1); }
-    for (const [cx, cy] of [[8, 8], [CW - 8, 8], [8, CH - 8], [CW - 8, CH - 8]]) glyph(x, 'star', ink, ink, cx, cy + 1, 1);
+    rows.forEach((row, j) => [...row].forEach((ch, i) => { if (ch === '#') x.fillRect(ox + i, oy + (flip ? h - 1 - j : j), 1, 1); }));
+  }
+  // Fill a shape pixel by pixel, with a one-pixel rim, so no edge is antialiased.
+  function shape(x, x0, y0, w, h, inside, fill, rim) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+      if (!inside(i, j)) continue;
+      const edge = !inside(i - 1, j) || !inside(i + 1, j) || !inside(i, j - 1) || !inside(i, j + 1);
+      x.fillStyle = edge ? rim : fill;
+      x.fillRect(x0 + i, y0 + j, 1, 1);
+    }
+  }
+  const CORNER = [3, 1, 1];   // how far each of a corner's rows is cut in
+  const inCard = (i, j) => {
+    if (i < 0 || j < 0 || i >= TW || j >= TH) return false;
+    const r = Math.min(j, TH - 1 - j), cut = r < CORNER.length ? CORNER[r] : 0;
+    return i >= cut && i < TW - cut;
+  };
+  const inRect = (w, h) => (i, j) => i >= 0 && j >= 0 && i < w && j < h;
+  const inCircle = (r) => (i, j) => (i - r) ** 2 + (j - r) ** 2 <= r * r + r;
+  const mix = (a, b, k) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+
+  function frame(x, ink) {
+    x.fillStyle = ink;
+    x.fillRect(3, 3, TW - 6, 1);
+    x.fillRect(3, TH - 4, TW - 6, 1);
+    x.fillRect(3, 3, 1, TH - 6);
+    x.fillRect(TW - 4, 3, 1, TH - 6);
+    for (let i = 7; i < TW - 6; i += 2) { x.fillRect(i, 6, 1, 1); x.fillRect(i, TH - 7, 1, 1); }
+    for (let j = 8; j < TH - 7; j += 2) { x.fillRect(6, j, 1, 1); x.fillRect(TW - 7, j, 1, 1); }
+    for (const [cx, cy] of [[3, 3], [TW - 4, 3], [3, TH - 4], [TW - 4, TH - 4]]) mini(x, 'plus', ink, cx + 0.5, cy + 0.5);
   }
 
   // Pips where a real deck puts them: columns L, M, R and rows 0 (top) to 6.
@@ -81,85 +127,69 @@
     9: [['L', 0], ['R', 0], ['L', 2], ['R', 2], ['M', 3], ['L', 4], ['R', 4], ['L', 6], ['R', 6]],
     10: [['L', 0], ['R', 0], ['M', 1], ['L', 2], ['R', 2], ['L', 4], ['R', 4], ['M', 5], ['L', 6], ['R', 6]],
   };
-  const COLX = { L: 34, M: 56, R: 78 };
-  const rowY = (n) => 38 + n * (100 / 6);
+  const COLX = { L: 17, M: 28, R: 39 };
+  const rowY = (n) => 19 + n * (50 / 6);
   const COURT = { J: 'jack', Q: 'queen', K: 'king' };
+
+  // A card's pixels, and the same pixels one step darker for when it turns
+  // from the light.
+  function bake(c) {
+    const px = new Uint32Array(c.getContext('2d').getImageData(0, 0, TW, TH).data.buffer);
+    const step = (p, s) => ((p >> s) & 255) * 0.88;
+    const shade = px.map((p) => ((p >>> 24) << 24 | step(p, 16) << 16 | step(p, 8) << 8 | step(p, 0)) >>> 0);
+    return { px, shade };
+  }
 
   const textures = new Map();
   function face(card) {
     const k = 'f' + card.id;
     if (textures.has(k)) return textures.get(k);
-    const c = blankCanvas(CW, CH), x = c.getContext('2d');
-    x.imageSmoothingEnabled = false;
+    const c = blankCanvas(TW, TH), x = c.getContext('2d');
     const d = DECKS[card.era];
-    outline(x);
-    x.fillStyle = FACE;
-    x.fill();
-    x.lineWidth = 2;
-    x.strokeStyle = EDGE;
-    x.stroke();
+    shape(x, 0, 0, TW, TH, inCard, FACE, EDGE);
     frame(x, d.ink);
-    glyph(x, d.suit, d.ink, d.ink, 21, 24, 1);
-    glyph(x, d.suit, d.ink, d.ink, CW - 21, CH - 24, 1, true);
+    mini(x, d.suit, d.ink, 10, 12);
+    mini(x, d.suit, d.ink, TW - 10, TH - 12, true);
     if (typeof card.rank === 'number') {
-      for (const [col, row] of PIPS[card.rank]) glyph(x, d.suit, d.ink, d.ink, COLX[col], rowY(row), 2, row > 3);
+      for (const [col, row] of PIPS[card.rank]) glyph(x, d.suit, d.ink, d.ink, COLX[col], rowY(row), 1, row > 3);
     } else if (card.rank === 'A') {
       // A single great pip in a ring of rays, like a tarot sun.
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * TAU;
-        glyph(x, i % 2 ? 'dot' : 'star', d.ink, d.ink, 56 + Math.cos(a) * 36, 90 + Math.sin(a) * 40, 1);
+        mini(x, i % 2 ? 'dot' : 'plus', d.ink, 28 + Math.cos(a) * 19, 45 + Math.sin(a) * 23);
       }
-      glyph(x, d.suit, d.ink, d.ink, 56, 92, 5);
+      glyph(x, d.suit, d.ink, d.ink, 28, 46, 3);
     } else {
       // A court figure standing in a tinted arch.
-      x.globalAlpha = 0.13;
-      x.fillStyle = d.ink;
-      x.fillRect(24, 40, 64, 96);
-      x.globalAlpha = 1;
-      x.strokeStyle = d.ink;
-      x.lineWidth = 1;
-      x.strokeRect(24.5, 40.5, 63, 95);
-      glyph(x, COURT[card.rank], d.ink, SKIN, 56, 92, 4);
-      for (const [cx, cy, flip] of [[32, 50, false], [80, 50, false], [32, 126, true], [80, 126, true]]) glyph(x, d.suit, d.ink, d.ink, cx, cy, 1, flip);
+      shape(x, 12, 20, 32, 48, inRect(32, 48), mix(FACE, d.ink, 0.13), d.ink);
+      glyph(x, COURT[card.rank], d.ink, SKIN, 28, 45, 2);
+      for (const [cx, cy, flip] of [[17, 26, false], [39, 26, false], [17, 62, true], [39, 62, true]]) mini(x, d.suit, d.ink, cx, cy, flip);
     }
-    textures.set(k, c);
-    return c;
+    textures.set(k, { ...bake(c), key: k });
+    return textures.get(k);
   }
   function back(era) {
     const k = 'b' + era;
     if (textures.has(k)) return textures.get(k);
-    const c = blankCanvas(CW, CH), x = c.getContext('2d');
-    x.imageSmoothingEnabled = false;
+    const c = blankCanvas(TW, TH), x = c.getContext('2d');
     const d = DECKS[era];
-    outline(x);
-    x.fillStyle = d.back;
-    x.fill();
-    x.lineWidth = 2;
-    x.strokeStyle = EDGE;
-    x.stroke();
-    x.save();
-    outline(x);
-    x.clip();
+    shape(x, 0, 0, TW, TH, inCard, d.back, EDGE);
     x.fillStyle = d.lattice;
-    for (let r = 0, y = 14; y < CH - 12; y += 8, r++) for (let i = 14 + (r % 2) * 5; i < CW - 12; i += 10) x.fillRect(i, y, 2, 2);
-    x.restore();
+    for (let r = 0, y = 7; y < TH - 6; y += 4, r++) for (let i = 7 + (r % 2) * 2; i < TW - 6; i += 4) x.fillRect(i, y, 1, 1);
     frame(x, GOLD);
-    x.beginPath();
-    x.arc(CW / 2, CH / 2, 25, 0, TAU);
-    x.fillStyle = d.back;
-    x.fill();
-    x.lineWidth = 2;
-    x.strokeStyle = GOLD;
-    x.stroke();
-    glyph(x, d.suit, GOLD, GOLD, CW / 2, CH / 2 + 2, 3);
-    textures.set(k, c);
-    return c;
+    shape(x, TW / 2 - 12, TH / 2 - 12, 25, 25, inCircle(12), d.back, GOLD);
+    glyph(x, d.suit, GOLD, GOLD, TW / 2, TH / 2 + 1, 2);
+    textures.set(k, { ...bake(c), key: k });
+    return textures.get(k);
   }
 
   // ---------- Where the cards go ----------
 
   // Scattered: a jittered 13 × 4 grid, so they cover the table and overlap,
   // every card well inside the frame.
+  // A card turned only a degree or two breaks its pixel lines into long
+  // steps, so a card lies either straight or clearly askew.
+  const straighten = (a) => (Math.abs(a) < 0.05 ? 0 : a);
   function scattered(cycle) {
     const slots = [];
     for (let j = 0; j < 4; j++) for (let i = 0; i < 13; i++) slots.push([i, j]);
@@ -169,7 +199,7 @@
       return {
         x: clamp(150 + i * 188 + (j % 2) * 94 + (rnd('jx', cycle, k) - 0.5) * 90, REACH, W - REACH),
         y: clamp(lerp(TOP + 8, BOTTOM - 8, j / 3) + (rnd('jy', cycle, k) - 0.5) * 30, TOP, BOTTOM),
-        a: (rnd('ja', cycle, k) - 0.5) * 0.9,
+        a: straighten((rnd('ja', cycle, k) - 0.5) * 0.9),
         face: rnd('jf', cycle, k) < 0.45,
         z: rnd('jz', cycle, k),
       };
@@ -181,7 +211,7 @@
   const piled = (card, face = false) => ({
     x: pileX(card.era) + card.k * 0.8 + (rnd('px', card.id) - 0.5) * 4,
     y: H / 2 + 26 - card.k * 3.4 + (rnd('py', card.id) - 0.5) * 2,
-    a: (rnd('pa', card.id) - 0.5) * 0.12, face, z: 1 + card.k * 0.001,
+    a: isTop(card) ? 0 : (rnd('pa', card.id) - 0.5) * 0.12, face, z: 1 + card.k * 0.001,
   });
   const isTop = (card) => card.k === RANKS.length - 1;
   // Fanned: one Era's deck spread in an arc over the piles.
@@ -196,14 +226,17 @@
   function pose(card, t) {
     const tw = card.tw;
     if (tw && t < tw.start + tw.dur) {
-      if (t < tw.start) return { ...tw.from, sx: 1, sy: 1, flying: false };
+      if (t < tw.start) return { ...tw.from, tx: 0, ty: 0, sy: 1, flying: false };
       const u = clamp((t - tw.start) / tw.dur), e = easeOut(u), turning = tw.from.face !== tw.to.face;
       return {
         x: lerp(tw.from.x, tw.to.x, e),
         y: lerp(tw.from.y, tw.to.y, e) - Math.sin(u * Math.PI) * tw.arc,
         a: lerp(tw.from.a, tw.to.a, e) + tw.spin * Math.sin(u * Math.PI),
+        // A flip turns the card over its long side, in depth, half the deck
+        // one way and half the other; a card thrown with spin also tumbles.
         face: turning ? (u < 0.5 ? tw.from.face : tw.to.face) : tw.to.face,
-        sx: turning ? Math.max(0.04, Math.abs(Math.cos(u * Math.PI))) : 1, sy: 1,
+        ty: turning ? u * Math.PI * (card.id % 2 ? 1 : -1) : 0,
+        tx: tw.spin * 0.15 * Math.sin(u * Math.PI), sy: 1,
         z: tw.to.z, flying: tw.travels, arrive: tw.start + tw.dur,
       };
     }
@@ -212,7 +245,7 @@
     return {
       x: r.x, y: r.y,
       a: r.a + (since < 700 ? Math.exp(-since / 150) * Math.sin(since / 42) * (tw?.travels ? 0.09 : 0.03) : 0),
-      face: r.face, sx: 1, sy: since < 320 && tw?.travels ? 1 - 0.08 * Math.exp(-since / 70) : 1,
+      face: r.face, tx: 0, ty: 0, sy: since < 320 && tw?.travels ? 1 - 0.08 * Math.exp(-since / 70) : 1,
       z: r.z, flying: false,
     };
   }
@@ -343,19 +376,114 @@
 
   // ---------- Drawing ----------
 
-  function drawCard(ctx, P, card, p) {
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.a);
+  // The table is a buffer of card-sized pixels, scaled up whole at the end.
+  const FOCAL = 320, DEG = Math.PI / 180;
+  // One lamp, in front, above and to the left. A card lying flat gets FLAT of it.
+  const LIGHT = [-0.45, -0.6, -1].map((c, _, v) => c / Math.hypot(...v)), FLAT = -LIGHT[2];
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const low = blankCanvas(LW, LH), lowCtx = low.getContext('2d');
+  const image = lowCtx.createImageData(LW, LH), buf = new Uint32Array(image.data.buffer);
+  const u32 = (hex) => (255 << 24 | parseInt(hex.slice(5, 7), 16) << 16 | parseInt(hex.slice(3, 5), 16) << 8 | parseInt(hex.slice(1, 3), 16)) >>> 0;
+  const EDGE32 = u32(EDGE);
+  const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+  // Turn a vector by a card's pose: its tilt (about its long side, then its
+  // short side) and then its turn on the table.
+  function turner(a, tx, ty) {
+    const ca = Math.cos(a), sa = Math.sin(a), cx = Math.cos(tx), sx = Math.sin(tx), cy = Math.cos(ty), sy = Math.sin(ty);
+    return (x, y, z) => {
+      [x, z] = [x * cy + z * sy, -x * sy + z * cy];
+      [y, z] = [y * cx - z * sx, y * sx + z * cx];
+      return [x * ca - y * sa, x * sa + y * ca, z];
+    };
+  }
+
+  // Draw a card by solving backward: for each table pixel it might cover,
+  // find the card pixel under it in true perspective and copy that one, so
+  // nothing is blended. Seen from behind, the card is mirrored. The side we
+  // see goes a dithered step darker as it turns from the lamp, the dither
+  // fixed to the card so it doesn't swim. A leaning card also gets its
+  // silhouette drawn a little behind it, which shows as its edge.
+  //
+  // The result is a sprite, kept for as long as the card holds that pose, so
+  // a card at rest costs only a copy.
+  const sprites = new Map();
+  function spriteOf(tex, q) {
+    const key = `${tex.key}|${q.a}|${q.tx}|${q.ty}|${q.s}|${q.sy}`;
+    if (sprites.has(key)) return sprites.get(key);
+    const turn = turner(q.a * DEG, q.tx * DEG, q.ty * DEG);
+    const R = { e1: turn(1, 0, 0), e2: turn(0, 1, 0), n: turn(0, 0, 1), su: q.s, sv: q.s * q.sy };
+    const lit = (R.n[2] > 0 ? -1 : 1) * dot3(R.n, LIGHT);
+    R.dark = clamp((FLAT - lit) / 0.4, 0, 1) * 16;
+    const depth = q.tx || q.ty ? 1.5 : 0;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const d of depth ? [0, depth, -depth] : [0]) {
+      for (const [u, v] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        const P = [0, 1, 2].map((i) => R.n[i] * d + R.e1[i] * u * R.su * TW / 2 + R.e2[i] * v * R.sv * TH / 2);
+        const k = FOCAL / (FOCAL + P[2]);
+        x0 = Math.min(x0, P[0] * k); x1 = Math.max(x1, P[0] * k);
+        y0 = Math.min(y0, P[1] * k); y1 = Math.max(y1, P[1] * k);
+      }
+    }
+    const X0 = Math.floor(x0) - 1, Y0 = Math.floor(y0) - 1, w = Math.ceil(x1) + 2 - X0, h = Math.ceil(y1) + 2 - Y0;
+    const out = new Uint32Array(w * h);
+    if (depth) paint(out, X0, Y0, w, h, tex, R, depth, EDGE32);
+    paint(out, X0, Y0, w, h, tex, R, 0, 0);
+    const sp = { ox: X0, oy: Y0, w, h, px: out };
+    sprites.set(key, sp);
+    if (sprites.size > 800) sprites.delete(sprites.keys().next().value);
+    return sp;
+  }
+  function paint(out, X0, Y0, w, h, tex, R, depth, solid) {
+    const [e10, e11, e12] = R.e1, [e20, e21, e22] = R.e2, [n0, n1, n2] = R.n;
+    const back = depth * (n2 < 0 ? -1 : 1), O0 = n0 * back, O1 = n1 * back, O2 = n2 * back;
+    const num = n0 * O0 + n1 * O1 + n2 * O2 + FOCAL * n2, mirror = n2 < 0;
+    const { su, sv, dark } = R, { px, shade } = tex, hw = TW / 2, hh = TH / 2;
+    for (let j = 0; j < h; j++) {
+      const dy = Y0 + j + 0.5, row = n1 * dy + n2 * FOCAL;
+      for (let i = 0; i < w; i++) {
+        const dx = X0 + i + 0.5, nd = n0 * dx + row;
+        if (nd === 0) continue;
+        const t = num / nd;
+        if (t <= 0) continue;
+        const Qx = t * dx - O0, Qy = t * dy - O1, Qz = FOCAL * (t - 1) - O2;
+        let u = Math.floor((Qx * e10 + Qy * e11 + Qz * e12) / su + hw);
+        const v = Math.floor((Qx * e20 + Qy * e21 + Qz * e22) / sv + hh);
+        if (u < 0 || v < 0 || u >= TW || v >= TH) continue;
+        if (mirror) u = TW - 1 - u;
+        const k = v * TW + u;
+        if (px[k] >>> 24 < 128) continue;
+        out[j * w + i] = solid || (BAYER[(v & 3) * 4 + (u & 3)] < dark ? shade[k] : px[k]);
+      }
+    }
+  }
+  // Copy a sprite into the table at (cx, cy), or darken the table under it
+  // one hard step for its shadow.
+  function blit(sp, cx, cy, darken) {
+    const X = cx + sp.ox, Y = cy + sp.oy, { w, h, px } = sp;
+    const i0 = Math.max(0, -X), i1 = Math.min(w, LW - X), j0 = Math.max(0, -Y), j1 = Math.min(h, LH - Y);
+    for (let j = j0; j < j1; j++) {
+      const s = j * w, o = (Y + j) * LW + X;
+      for (let i = i0; i < i1; i++) {
+        const p = px[s + i];
+        if (!p) continue;
+        if (!darken) { buf[o + i] = p; continue; }
+        const b = buf[o + i];
+        buf[o + i] = 0xff000000 | darken[(b >> 16) & 255] << 16 | darken[(b >> 8) & 255] << 8 | darken[b & 255];
+      }
+    }
+  }
+  const shadows = {};
+  const darkener = (k) => (shadows[k] ??= Uint8Array.from({ length: 256 }, (_, c) => c * k));
+
+  function drawCard(P, card, p) {
+    const tex = p.face ? face(card) : back(card.era);
+    const deg = (r) => Math.round(r / DEG), cent = (k) => Math.round(k * 100) / 100;
+    const sp = spriteOf(tex, { a: deg(p.a), tx: deg(p.tx), ty: deg(p.ty), s: cent(p.s), sy: cent(p.sy) });
+    const cx = Math.round(p.x / PX), cy = Math.round(p.y / PX), lift = p.lift || 0;
     // Its shadow, further off the higher it is.
-    const lift = p.lift || 0;
-    ctx.fillStyle = P.shadow;
-    ctx.beginPath();
-    ctx.roundRect(-CW / 2 * p.s * p.sx + 5 + lift * 8, -CH / 2 * p.s + 7 + lift * 10, CW * p.s * p.sx, CH * p.s, 10);
-    ctx.fill();
-    ctx.scale(p.s * p.sx, p.s * p.sy);
-    ctx.drawImage(p.face ? face(card) : back(card.era), -CW / 2, -CH / 2);
-    ctx.restore();
+    blit(sp, cx + Math.round((5 + lift * 8) / PX), cy + Math.round((7 + lift * 10) / PX), darkener(P.shadow));
+    blit(sp, cx, cy);
   }
 
   function render(ctx, step, theme, { calm = false, time } = {}) {
@@ -368,10 +496,6 @@
     state.calm = calm;
     advance(t);
 
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.fillStyle = P.paper;
-    ctx.fillRect(0, 0, W, H);
-
     // Pose every card: where it's going, its breath at rest, the pointer's pull.
     const hovered = state.pointer ? cardAt(state.pointer.x, state.pointer.y) : null;
     if (hovered !== state.hovered) { state.hovered = hovered; if (hovered) raise(hovered); }
@@ -382,14 +506,19 @@
       if (card.tw?.thunk && !card.tw.landed && t >= card.tw.start + card.tw.dur) { card.tw.landed = true; puff(p.x, p.y + CH / 2 - 6, t); }
       card.hover += ((card === hovered && resting ? 1 : 0) - card.hover) * Math.min(1, dt / 90);
       if (!calm && !p.flying && state.phase === 'scatter') {
-        p.a += 0.022 * Math.sin(t / 950 + card.phase);
         p.y += 2.6 * Math.sin(t / 1300 + card.phase * 1.3);
       }
       const pop = t - card.popAt < 400 ? 0.1 * Math.exp(-(t - card.popAt) / 110) : 0;
       p.lift = card.hover;
-      p.s = 1 + 0.1 * card.hover + pop;
+      p.s = 1 + 0.07 * card.hover + pop;
       p.y -= 12 * card.hover;
-      if (state.pointer && card.hover > 0.01) p.a = lerp(p.a, clamp((state.pointer.x - p.x) / 500, -0.22, 0.22), card.hover * 0.5);
+      // Lean back from the pointer, in depth: a degree for each card pixel
+      // it is off the card's centre, up to 15°.
+      if (state.pointer && card.hover > 0.01) {
+        const dx = (state.pointer.x - p.x) / PX, dy = (state.pointer.y - p.y) / PX, c = Math.cos(p.a), s = Math.sin(p.a);
+        p.ty -= clamp(dx * c + dy * s, -15, 15) * DEG * card.hover;
+        p.tx += clamp(-dx * s + dy * c, -15, 15) * DEG * card.hover;
+      }
       return { card, p };
     });
     // Resting cards by height; cards in the air above them, the last to
@@ -398,18 +527,24 @@
     const lifted = posed.findIndex((d) => d.card === hovered);
     if (lifted >= 0 && !posed[lifted].p.flying) posed.push(...posed.splice(lifted, 1));
     state.drawn = posed;
-    ctx.imageSmoothingEnabled = true;
-    for (const { card, p } of posed) drawCard(ctx, P, card, p);
 
-    ctx.imageSmoothingEnabled = false;
+    buf.fill(u32(P.paper));
+    for (const { card, p } of posed) drawCard(P, card, p);
+    lowCtx.putImageData(image, 0, 0);
+
+    // Sparks fade in steps, not alpha: a star shrinks to a dot, then goes.
     state.particles = state.particles.filter((q) => t - q.born < q.life);
     for (const q of state.particles) {
-      const age = t - q.born, x = q.x + q.vx * age, y = q.y + q.vy * age + 0.0006 * age * age;
+      const age = t - q.born, f = age / q.life, x = q.x + q.vx * age, y = q.y + q.vy * age + 0.0006 * age * age;
+      const g = f < 0.5 ? q.g : f < 0.8 ? 'dot' : null;
+      if (!g) continue;
       const color = q.era < 0 ? P.puff : P.glow[q.era];
-      ctx.globalAlpha = 1 - age / q.life;
-      ctx.drawImage(sprite(q.g, color, color), x - 8, y - 12, 16, 24);
+      lowCtx.drawImage(sprite(g, color, color), Math.round(x / PX - 4), Math.round(y / PX - 6));
     }
-    ctx.globalAlpha = 1;
+
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(low, 0, 0, W, H);
   }
 
   SceneKit.register({
