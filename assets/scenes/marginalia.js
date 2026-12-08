@@ -1161,14 +1161,17 @@
       if (a < SNAP + 10) return -0.4 * Math.cos(((a - SNAP - 2) / 8) * Math.PI * 1.5) * (1 - (a - SNAP - 2) / 8);
       return 0;
     }
-    // The finger, seen from the back: three joints of a withered finger in
-    // pale flesh, swelling at the knuckles and creased across them, with a
-    // pale nail at the tip. Each joint bends by `curl`.
+    // The finger, in profile: three joints of a saint's finger, preserved
+    // bone-white, the knuckles bumping out along its back and creased on the
+    // palm side, with a nail along the back of the tip and a dark severed
+    // stump. Each joint bends toward the palm by `curl`, like a real finger,
+    // and it's mirrored when it points left so its nail stays on top.
     function finger(p, cx, cy, th, curl) {
-      const lens = [5, 4, 4], radii = [2, 1.85, 1.65], pts = [[0, 0]];
+      const hand = Math.cos(th) >= -0.05 ? 1 : -1;
+      const lens = [5, 4, 4], radii = [1.7, 1.55, 1.4], pts = [[0, 0]];
       let ang = th;
       lens.forEach((L, i) => {
-        if (i) ang += curl;
+        if (i) ang += curl * hand;
         const [x, y] = pts[i];
         pts.push([x + Math.cos(ang) * L, y + Math.sin(ang) * L]);
       });
@@ -1179,36 +1182,49 @@
         const e = Math.ceil(r);
         for (let oy = -e; oy <= e; oy++) for (let ox = -e; ox <= e; ox++) if (ox * ox + oy * oy <= r * r) p.px(x + ox, y + oy, ink);
       };
-      // Its width along each joint: a swelling at the knuckles, a taper to
-      // the tip.
-      const width = (i, k) => radii[i] + (k < 0.2 && i > 0 ? 0.35 : 0);
-      for (const [grow, ink] of [[1, '#'], [0, 'p']]) for (let i = 0; i < 3; i++) {
-        const [a, b] = [P[i], P[i + 1]], n = 10;
-        for (let k = 0; k <= n; k++) disc(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), width(i, k / n) + grow, ink);
-      }
+      // Each joint's direction, and which way its palm and its back face.
       const seg = (i) => {
         const [a, b] = [P[i], P[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1;
-        return { a, b, d: [dx / m, dy / m], n: [-dy / m, dx / m] };
+        const palm = [(-dy / m) * hand, (dx / m) * hand];
+        return { a, b, d: [dx / m, dy / m], palm, back: [-palm[0], -palm[1]], L: m };
       };
-      // Creases across the knuckles.
+      // The finger, with a knuckle bump on the back at each joint.
+      for (const [grow, ink] of [[1, '#'], [0, 'w']]) {
+        for (let i = 0; i < 3; i++) {
+          const [a, b] = [P[i], P[i + 1]], n = 10;
+          for (let k = 0; k <= n; k++) disc(lerp(a[0], b[0], k / n), lerp(a[1], b[1], k / n), radii[i] + grow, ink);
+        }
+        for (const i of [1, 2]) {
+          const { a, back } = seg(i);
+          disc(a[0] + back[0] * 0.8, a[1] + back[1] * 0.8, 1.2 + grow, ink);
+        }
+      }
+      // Shadow along the palm side, and creases there at the joints.
+      for (let i = 0; i < 3; i++) {
+        const { a, b, palm } = seg(i);
+        for (let k = 1; k < 5; k++) p.px(lerp(a[0], b[0], k / 5) + palm[0] * (radii[i] - 0.4), lerp(a[1], b[1], k / 5) + palm[1] * (radii[i] - 0.4), 'f');
+      }
       for (const i of [1, 2]) {
-        const { a, d, n } = seg(i);
-        for (const off of [0.6, 1.4]) for (const t of [-1, 0, 1]) p.px(a[0] + d[0] * (off - 0.6) + n[0] * t, a[1] + d[1] * (off - 0.6) + n[1] * t, 'm', off < 1 ? 0.75 : 0.45);
+        const { a, palm } = seg(i);
+        p.px(a[0] + palm[0] * (radii[i] + 0.4), a[1] + palm[1] * (radii[i] + 0.4), '#');
+        p.px(a[0] + palm[0] * (radii[i] - 0.5), a[1] + palm[1] * (radii[i] - 0.5), '#');
       }
-      // The nail: a pale plate on the last joint, a cuticle line where it
-      // starts, and its end just past the fingertip.
-      const { a, b, d, n } = seg(2), L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      for (let t = L * 0.3; t <= L + 0.9; t += 0.5) for (const o of [-1, 0, 1]) {
-        p.px(a[0] + d[0] * t + n[0] * o, a[1] + d[1] * t + n[1] * o, t < L * 0.3 + 0.5 ? 'm' : t > L + 0.4 ? (o ? '#' : 'w') : 'w');
+      // The nail: a darker plate along the back of the last joint, curving
+      // just past the fingertip.
+      const { a, b, d, back, L } = seg(2);
+      for (let t = L * 0.35; t <= L + 1; t += 0.5) {
+        const x = a[0] + d[0] * t, y = a[1] + d[1] * t;
+        p.px(x + back[0] * 0.9, y + back[1] * 0.9, 'f');
+        p.px(x + back[0] * 1.8, y + back[1] * 1.8, '#');
       }
-      p.px(b[0] + d[0] * 1.6, b[1] + d[1] * 1.6, '#');
+      p.px(b[0] + d[0] * 2 + back[0] * 0.6, b[1] + d[1] * 2 + back[1] * 0.6, '#');
       // The severed end: a dark stump.
       const s0 = seg(0);
-      for (const o of [-1, 0, 1]) p.px(s0.a[0] - s0.d[0] * 0.8 + s0.n[0] * o, s0.a[1] - s0.d[1] * 0.8 + s0.n[1] * o, 'm');
+      for (const o of [-1, 0, 1]) p.px(s0.a[0] - s0.d[0] * 0.8 + s0.palm[0] * o, s0.a[1] - s0.d[1] * 0.8 + s0.palm[1] * o, 'm');
     }
 
     drollery('relics', {
-      span: [20, 4, 62, 58],
+      span: [18, 4, 63, 58],
       h: 64,
       make: () => ({ th: -Math.PI / 2, w: 0, castAt: -999 }),
       // The finger turns slowly in the liquid, lagging and overshooting a
@@ -1268,9 +1284,9 @@
           // strengths are whole steps of the palette, so a still jar is a
           // flat, solid tint, and the blood steps back down to it.
           for (let y = GLASS[0] + 1; y <= GLASS[1]; y++) for (let x = IN[0]; x <= IN[1]; x++) {
-            // At the snap the liquid turns to blood, darkest at the bottom.
+            // At the snap the liquid turns to blood.
             const blood = burst >= 0 && burst < 16;
-            p.px(x, y, blood ? (y > GLASS[1] - 8 + Math.round(Math.sin(x * 0.7 + step * 0.6) * 1.5) ? 'k' : 'm') : 'v', blood ? Math.round((0.65 * (1 - burst / 16) + 0.25) * 4) / 4 : y === GLASS[0] + 1 ? 0.5 : 0.25);
+            p.px(x, y, blood ? 'm' : 'v', blood ? Math.round((0.65 * (1 - burst / 16) + 0.25) * 4) / 4 : y === GLASS[0] + 1 ? 0.5 : 0.25);
           }
           // Bubbles rising, and a rush of them at the snap.
           const n = burst >= 0 && burst < 16 ? 12 : 4;
