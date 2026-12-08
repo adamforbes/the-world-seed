@@ -7,6 +7,14 @@
 // when it scrolls out of view. The cast is listed in the "Margin Drolleries"
 // doc. Decorative only.
 //
+// They're pixel art drawn the way the Era Cards banner is: one pixel size,
+// every pixel a solid colour. Nothing is see-through: a thing fading in or
+// out steps through paler mixes of its ink with the paper, an ordered
+// dither between neighbouring steps fixed to its own pixels, and a glow is
+// a halo of such steps behind the figure, not a soft gradient. What turns
+// is traced back pixel by pixel, so it never blurs, and the card that flips
+// shades a dithered step as it turns from the light.
+//
 //   m-places     a mango tree that shakes and drops golden mangos, which pile
 //                up below
 //   m-gods       a floating hand with an eye in its palm that follows you, and
@@ -60,9 +68,16 @@
     return '#' + ((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0');
   };
   for (const I of Object.values(INKS)) I.f = mix(I.faint, I.paper, FAINT);
-  const rgba = (hex, a) => {
-    const n = parseInt(hex.slice(1), 16);
-    return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
+  // A 4×4 ordered (Bayer) dither: a threshold for each pixel, so a thing at
+  // 40% shows 40% of its pixels, in an even pattern rather than at random.
+  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
+  const bayer = (x, y) => BAYER[(y & 3) * 4 + (x & 3)];
+  // An ink a share of the way from the paper, worked out once and kept.
+  const TINTS = new Map();
+  const tint = (hex, paper, t) => {
+    const key = hex + paper + t;
+    if (!TINTS.has(key)) TINTS.set(key, mix(hex, paper, t));
+    return TINTS.get(key);
   };
 
   // Sprites are written as text, one character a pixel, '.' for nothing.
@@ -88,21 +103,31 @@
     const I = INKS[theme];
     // A diagonal glint that crosses the gold every eight seconds or so.
     const sweep = calm ? -99 : (step % 200) - 30;
-    let buf = null, grey = false;
+    // The dither is fixed to whatever is being drawn: a sprite's own top
+    // left corner while it's drawn, so its pattern moves with it, and the
+    // canvas otherwise.
+    let buf = null, grey = false, ax = 0, ay = 0;
 
+    // A pixel at less than full strength isn't see-through: it's a solid,
+    // paler step of its ink, a quarter of the way to the paper at a time,
+    // dithered between the two steps nearest its strength. A captured
+    // pixel takes its step as it's captured, so the pattern stays put
+    // however the group is moved.
     function px(x, y, ink, alpha = 1) {
       x = Math.round(x); y = Math.round(y);
-      if (buf) { buf.push([x, y, ink, alpha]); return; }
-      let a = alpha, c;
+      const q = alpha >= 1 ? 4 : Math.min(4, Math.floor(alpha * 4 + bayer(x - ax, y - ay)));
+      if (q <= 0) return;
+      if (buf) { buf.push([x, y, ink, q / 4]); return; }
+      let c;
       if (ink === 'f' || grey) c = I.f;
       else if (ink === 'g' && x + y - sweep >= 0 && x + y - sweep < 2) c = I.glint;
       else c = I[ink] || ink;
-      if (a <= 0) return;
-      ctx.globalAlpha = Math.min(1, a);
-      ctx.fillStyle = c;
+      ctx.fillStyle = q < 4 ? tint(c, I.paper, q / 4) : c;
       ctx.fillRect(cx(x), cy(y), K, K);
     }
     function sprite(rows, x, y, { flip = false, alpha = 1, map = null } = {}) {
+      const was = [ax, ay];
+      ax = Math.round(x); ay = Math.round(y);
       for (let j = 0; j < rows.length; j++) {
         const row = rows[j], n = row.length;
         for (let i = 0; i < n; i++) {
@@ -112,6 +137,7 @@
           if (ch) px(x + i, y + j, ch, alpha);
         }
       }
+      [ax, ay] = was;
     }
     function line(x0, y0, x1, y1, ink, alpha = 1, every = 1) {
       x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
@@ -133,14 +159,24 @@
         px(x, y, rim ? edge : fill);
       }
     }
+    // A glow: a halo in pale steps of an ink, a tenth of the way from the
+    // paper at a time, strongest at its middle and dithered between steps
+    // as it fades toward its edge. It goes behind whatever is already
+    // drawn, so it lights the paper round a figure and never washes over it.
     function glow(x, y, r, ink, alpha) {
       if (alpha <= 0) return;
-      const g = ctx.createRadialGradient(cx(x), cy(y), 0, cx(x), cy(y), r * K);
-      g.addColorStop(0, rgba(I[ink], alpha));
-      g.addColorStop(1, rgba(I[ink], 0));
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = g;
-      ctx.fillRect(cx(x - r), cy(y - r), 2 * r * K, 2 * r * K);
+      const hex = I[ink] || ink;
+      const x0 = Math.round(x), y0 = Math.round(y), n = Math.ceil(r);
+      ctx.globalCompositeOperation = 'destination-over';
+      for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+        const d = Math.hypot(i, j) / r;
+        if (d >= 1) continue;
+        const q = Math.floor(alpha * (1 - d) * 10 + bayer(x0 + i, y0 + j));
+        if (q <= 0) continue;
+        ctx.fillStyle = tint(hex, I.paper, Math.min(1, q / 10));
+        ctx.fillRect(cx(x0 + i), cy(y0 + j), K, K);
+      }
+      ctx.globalCompositeOperation = 'source-over';
     }
     // Draw into a list instead, to turn a group of pixels at once.
     function capture(fn) {
@@ -182,7 +218,6 @@
       render(ctx, step, theme, { calm = false } = {}) {
         ctx.imageSmoothingEnabled = false;
         d.draw(painter(ctx, theme, step, calm), st, { step, calm, pointer });
-        ctx.globalAlpha = 1;
       },
       draw(ctx, frame, theme) { scene.render(ctx, frame, theme); },
       update(step) { now = step; d.update?.(st, step, pointer); },
@@ -1220,11 +1255,13 @@
           for (let q = 0; q < 3; q++) p.px(x + side * q * 0.6, y + q, q ? 'm' : 'k', (1 - t / 22) * 0.9);
         }
         const all = p.capture(() => {
-          // The liquid, tinted, glowing as the power goes through it.
+          // The liquid, tinted, glowing as the power goes through it. Its
+          // strengths are whole steps of the palette, so a still jar is a
+          // flat, solid tint, and the blood steps back down to it.
           for (let y = GLASS[0] + 1; y <= GLASS[1]; y++) for (let x = IN[0]; x <= IN[1]; x++) {
             // At the snap the liquid turns to blood, darkest at the bottom.
             const blood = burst >= 0 && burst < 16;
-            p.px(x, y, blood ? (y > GLASS[1] - 8 + Math.round(Math.sin(x * 0.7 + step * 0.6) * 1.5) ? 'k' : 'm') : 'v', blood ? 0.65 * (1 - burst / 16) + 0.2 : y === GLASS[0] + 1 ? 0.4 : 0.2);
+            p.px(x, y, blood ? (y > GLASS[1] - 8 + Math.round(Math.sin(x * 0.7 + step * 0.6) * 1.5) ? 'k' : 'm') : 'v', blood ? Math.round((0.65 * (1 - burst / 16) + 0.25) * 4) / 4 : y === GLASS[0] + 1 ? 0.5 : 0.25);
           }
           // Bubbles rising, and a rush of them at the snap.
           const n = burst >= 0 && burst < 16 ? 12 : 4;
@@ -1232,11 +1269,11 @@
             const speed = i < 4 ? 0.25 : 1.2, life = (GLASS[1] - GLASS[0]) / speed;
             const t = ((step - (i < 4 ? 0 : st.castAt + SNAP)) * speed + R('bub', i) * (GLASS[1] - GLASS[0])) % (GLASS[1] - GLASS[0]);
             if (i >= 4 && (burst < 0 || burst * 1.2 > life)) continue;
-            p.px(IN[0] + 1 + R('bx', i) * (IN[1] - IN[0] - 2) + Math.sin(t * 0.4 + i) * 0.8, GLASS[1] - t, i >= 4 ? 'r' : 'w', 0.7);
+            p.px(IN[0] + 1 + R('bx', i) * (IN[1] - IN[0] - 2) + Math.sin(t * 0.4 + i) * 0.8, GLASS[1] - t, i >= 4 ? 'r' : 'w', 0.75);
           }
           finger(p, CX, CY + bob, st.th, curlAt(a));
           // A shine down the glass.
-          for (let y = GLASS[0] + 3; y < GLASS[1] - 2; y++) if (y % 5 !== 0) p.px(IN[0] + 1, y, 'w', 0.45);
+          for (let y = GLASS[0] + 3; y < GLASS[1] - 2; y++) if (y % 5 !== 0) p.px(IN[0] + 1, y, 'w', 0.5);
           // Pillars either side, and the pointed arches of the tracery.
           for (let y = GLASS[0]; y <= GLASS[1]; y++) {
             p.px(X0, y, '#'); p.px(X0 + 1, y, gold.g || 'g');
@@ -2341,12 +2378,33 @@
     }
     const FLIP = 18, TURNS = 5, BURST = 24, DIP = 3;
 
+    // The card turns in depth, as the cards in the Era Cards banner do, but
+    // the way a sprite this small turns: kept square to the page, narrowing
+    // as it turns, with a pixel of its edge showing on the side that comes
+    // toward you, so its lines never break into steps. Each pixel is traced
+    // back to one of the card's own, and as it turns from the light a
+    // dithered share of them steps a shade darker.
+    const LEAN = 15 * (Math.PI / 180);
+    const LIGHT = (() => { const v = [-0.45, -0.6, -1], n = Math.hypot(...v); return v.map((c) => c / n); })();
+    const FLAT = -LIGHT[2];
+    const SHADE = new Map();
+    const shade = (I, c) => {
+      const hex = I[c] || c;
+      if (!SHADE.has(hex)) SHADE.set(hex, mix(hex, '#000000', 0.88));
+      return SHADE.get(hex);
+    };
+
     drollery('card', {
       span: [17, 1, 63, 66],
       h: 68,
-      make: () => ({ up: null, flip: null, peek: 'heart', fold: 0, draws: 0, shownAt: -999 }),
+      make: () => ({ up: null, flip: null, peek: 'heart', fold: 0, draws: 0, shownAt: -999, tilt: [0, 0] }),
       update(st, step, pointer) {
         st.fold = clamp(st.fold + (pointer && !st.up && !st.flip ? 1 : -1), 0, 8);
+        // At a hover it leans back from the pointer, the side nearest it
+        // pressed away, up to 15 degrees, easing there and back.
+        const mid = [CX + CW / 2, CY + CH / 2];
+        const aim = pointer ? [-clamp((pointer[0] - mid[0]) / (CW / 2), -1, 1) * LEAN, clamp((pointer[1] - mid[1]) / (CH / 2), -1, 1) * LEAN] : [0, 0];
+        st.tilt = st.tilt.map((a, i) => a + (aim[i] - a) * 0.3);
         if (st.flip && step - st.flip.born >= FLIP) {
           st.landAt = step;
           st.up = st.flip.to;
@@ -2365,24 +2423,42 @@
         // Idle, it floats and turns a little, breathing light, with sparks
         // winking round it. A click spins it up into the air, turning over
         // and over, and it lands showing the other side.
-        const spin = f ? Math.PI * TURNS * smooth(t) : calm ? 0 : Math.sin((step / 90) * TAU) * 0.5;
-        const side = f ? (Math.floor((Math.PI * TURNS * smooth(t)) / Math.PI + 0.5) % 2 ? f.to : f.from) : st.up;
-        const wd = Math.max(1, Math.round(CW * Math.abs(Math.cos(spin))));
+        const idle = calm ? 0 : Math.sin((step / 90) * TAU) * 0.5;
+        const ty = idle + (f ? Math.PI * TURNS * smooth(t) : 0) + (calm ? 0 : st.tilt[0]);
+        const tx = calm ? 0 : st.tilt[1];
         const float = calm ? 0 : Math.round(2 + Math.sin((step / 48) * TAU) * 2);
         const lift = (f ? Math.round(Math.sin(Math.PI * t) * 14) : 0) + float - (ducking ? 1 : 0);
         // Squash and stretch: squashed as it ducks and as it lands, stretched
         // as it leaves the ground. Its bottom edge stays put.
         const l = step - (st.landAt ?? -99);
         const k = calm ? 1 : ducking ? 0.86 : f && t < 0.15 ? 1.1 : l >= 0 && l < 4 ? [0.8, 0.9, 1.05, 1][l] : 1;
-        const H = Math.round(CH * k), ww = Math.max(1, Math.round(wd * (k < 1 ? 2 - k : 1)));
+        const sy = Math.sin(ty), cy_ = Math.cos(ty), sx = Math.sin(tx), cx_ = Math.cos(tx);
+        const ww = Math.max(1, Math.round(CW * Math.abs(cy_) * (k < 1 ? 2 - k : 1)));
+        const H = Math.max(1, Math.round(CH * k * cx_));
         const x0 = CX + ((CW - ww) >> 1), y0 = CY - lift + (CH - H), n = st.fold;
-        const cx = CX + CW / 2, cy = CY - lift + CH / 2, ink = side ? SUIT_INK[side] : 'b';
+        const cx = CX + CW / 2, cy = CY - lift + CH / 2;
+        // Turned past edge-on, it shows its other side, mirrored.
+        const back_ = cy_ < 0, side = back_ ? (f ? f.to : st.up) : f ? f.from : st.up;
+        const ink = side ? SUIT_INK[side] : 'b';
+        // How far the side you see is turned from the light.
+        const m = [sy, -cy_ * sx, cy_ * cx_].map((c) => (back_ ? -c : c));
+        const dark = clamp((FLAT + m[0] * LIGHT[0] + m[1] * LIGHT[1] + m[2] * LIGHT[2]) / 0.6);
         // Its shadow on the line, smaller the higher it goes.
         const sw = Math.max(3, 11 - (lift >> 1));
         for (let x = -sw; x <= sw; x++) p.px(cx + x, BASE - 1, 'f', 0.8);
         if (!calm) p.glow(cx, cy, 20, ink, 0.18 + 0.1 * Math.sin((step / 30) * TAU));
+        // A pixel of its edge, beside whichever side has come toward you.
+        if (Math.abs(sy) > 0.2) {
+          const ex = sy * cy_ > 0 ? x0 + ww : x0 - 1;
+          for (let y = y0 + 1; y < y0 + H - 1; y++) p.px(ex, y, 'f');
+        }
+        if (Math.abs(sx) > 0.2) {
+          const ey = sx > 0 ? y0 - 1 : y0 + H;
+          for (let x = x0 + 1; x < x0 + ww - 1; x++) p.px(x, ey, 'f');
+        }
         for (let kx = 0; kx < ww; kx++) {
-          const i = Math.min(CW - 1, Math.floor(((kx + 0.5) * CW) / ww));
+          let i = Math.min(CW - 1, Math.floor(((kx + 0.5) * CW) / ww));
+          if (back_) i = CW - 1 - i;
           for (let jy = 0; jy < H; jy++) {
             const j = Math.min(CH - 1, Math.floor(((jy + 0.5) * CH) / H));
             let c = side ? face(i, j, side) : back(i, j);
@@ -2395,7 +2471,7 @@
                 else c = u <= 2 && v >= n - 3 ? SUIT_INK[st.peek] : 'w';
               }
             }
-            if (c) p.px(x0 + kx, y0 + jy, c);
+            if (c) p.px(x0 + kx, y0 + jy, dark > bayer(i, j) ? shade(p.I, c) : c);
           }
         }
         if (!calm) for (let k = 0; k < 3; k++) {
