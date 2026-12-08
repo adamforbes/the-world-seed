@@ -15,6 +15,9 @@
 //   m-actors     a knight riding a snail, who tucks their helm under an arm:
 //                another snail
 //   m-nations    a flag the wind snaps out; lightning burns it, a new one rises
+//   m-relics     a saint's finger floating in a gilded reliquary jar, which
+//                turns to point at you; at a click it clenches, then snaps
+//                open with a burst of power
 //   m-qualities  a portrait whose eyes follow you, repainted at a click: the
 //                Wise king, the Holy saint, the Cruel tyrant, the Fallen
 //   m-naming     a swaddled baby asleep on a cushion, who bursts out of the
@@ -1071,6 +1074,168 @@
           const top = a - 72, e = top < 0 ? 0 : Math.max(0, Math.sin((top / 12) * Math.PI) * 0.8);
           flag(p, s.next, calm ? 0 : e, step, Math.round(lerp(30, HY, k)));
         }
+      },
+    });
+  }
+
+  // ---------- Relics: a saint's finger in a reliquary jar ----------
+
+  {
+    const BASE = 58, CX = 40, CY = 35;
+    // A gilded gothic reliquary: a jewelled lid with a spire and a cross, a
+    // glass jar between gold pillars, pointed arches of tracery at its top,
+    // and a stepped foot pierced with lancet windows. The finger floats in
+    // the liquid inside.
+    const LID = art(`
+      ...........g...........
+      ..........ggg..........
+      .g.........g.........g.
+      .g........#g#........g.
+      #g#.......#g#.......#g#
+      #g#......#ggg#......#g#
+      #g#.....#ggggg#.....#g#
+      #g#....#ggggggg#....#g#
+      #g#..##ggggggggg##..#g#
+      #g#.#ggggggggggggg#.#g#
+      #g##ggggggggggggggg##g#
+      #######################
+      #ggrgggbgggrgggbgggrgg#
+      #######################
+    `);    const FOOT = art(`
+      #######################
+      #ggggggggggggggggggggg#
+      #######################
+      ...#ggkgggkgggkgggkg#..
+      ...#gkkkgkkkgkkkgkkk#..
+      ...#ggggggggggggggggg#.
+      ..#ggggggggggggggggggg#
+      .#ggggggggggggggggggggg
+      #######################
+    `).map((r) => r.slice(0, 23));
+    const X0 = CX - 11, LIDY = 7, GLASS = [LIDY + LID.length, BASE - FOOT.length - 1];
+    const IN = [X0 + 2, X0 + 20];
+    const CAST = 40, CLENCH = 4, SNAP = 6, REACH = 22;
+    const ease = (t) => 1 - (1 - t) ** 3;
+    // How far the finger is curled at a step into a cast: clenched hard,
+    // held trembling, then snapped open past straight, and settling.
+    function curlAt(a) {
+      if (a < 0 || a >= CAST) return 0;
+      if (a < CLENCH) return 1.15 * ease(a / CLENCH);
+      if (a < SNAP) return 1.15;
+      if (a < SNAP + 2) return lerp(1.15, -0.4, ease((a - SNAP) / 2));
+      if (a < SNAP + 10) return -0.4 * Math.cos(((a - SNAP - 2) / 8) * Math.PI * 1.5) * (1 - (a - SNAP - 2) / 8);
+      return 0;
+    }
+    // The finger: three bones, knuckled, with a gold cap at its cut end, a gold
+    // ring, and a long nail. Each joint bends by `curl`.
+    function finger(p, cx, cy, th, curl) {
+      const lens = [5, 4, 4], radii = [1.7, 1.45, 1.2], pts = [[0, 0]];
+      let ang = th;
+      lens.forEach((L, i) => {
+        if (i) ang += curl;
+        const [x, y] = pts[i];
+        pts.push([x + Math.cos(ang) * L, y + Math.sin(ang) * L]);
+      });
+      // Centred on its middle, so it turns about itself.
+      const mx = pts.reduce((s, q) => s + q[0], 0) / pts.length, my = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+      const P = pts.map(([x, y]) => [cx + x - mx, cy + y - my]);
+      for (const [grow, ink] of [[1, '#'], [0, 'w']]) for (let i = 0; i < 3; i++) {
+        const [a, b] = [P[i], P[i + 1]], n = 10;
+        for (let k = 0; k <= n; k++) {
+          const x = lerp(a[0], b[0], k / n), y = lerp(a[1], b[1], k / n), r = radii[i] + grow - (i === 2 ? (k / n) * 0.5 : 0), e = Math.ceil(r);
+          for (let oy = -e; oy <= e; oy++) for (let ox = -e; ox <= e; ox++) if (ox * ox + oy * oy <= r * r) p.px(x + ox, y + oy, ink);
+        }
+      }
+      // Its shaded underside, creases across the knuckles, the ring, the gold
+      // cap and a gilded nail.
+      for (let i = 0; i < 3; i++) {
+        const [a, b] = [P[i], P[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], m = Math.hypot(dx, dy) || 1, nx = -dy / m, ny = dx / m;
+        for (let k = 1; k < 5; k++) p.px(lerp(a[0], b[0], k / 5) - nx * (radii[i] - 0.4), lerp(a[1], b[1], k / 5) - ny * (radii[i] - 0.4), 'f');
+      }
+      for (const [q, r] of [[P[1], 1.5], [P[2], 1.3]]) {
+        const d = [Math.cos(th), Math.sin(th)];
+        for (const s of [-1, 1]) p.px(q[0] - d[1] * r * s * 0.7, q[1] + d[0] * r * s * 0.7, '#');
+      }
+      const tipd = [P[3][0] - P[2][0], P[3][1] - P[2][1]], tm = Math.hypot(...tipd) || 1, tn = [-tipd[1] / tm, tipd[0] / tm];
+      for (const k of [0.6, 1.4]) p.px(P[3][0] - (tipd[0] / tm) * k + tn[0] * 0.8, P[3][1] - (tipd[1] / tm) * k + tn[1] * 0.8, 'g');
+      const ring = [lerp(P[0][0], P[1][0], 0.6), lerp(P[0][1], P[1][1], 0.6)], d0 = [Math.cos(th), Math.sin(th)];
+      for (let k = -2; k <= 2; k++) p.px(ring[0] - d0[1] * k * 0.8, ring[1] + d0[0] * k * 0.8, Math.abs(k) === 2 ? '#' : 'g');
+      for (let k = -2; k <= 2; k++) p.px(P[0][0] - d0[1] * k * 0.8, P[0][1] + d0[0] * k * 0.8, 'g');
+    }
+
+    drollery('relics', {
+      span: [20, 4, 62, 58],
+      h: 64,
+      make: () => ({ th: -Math.PI / 2, w: 0, castAt: -999 }),
+      // The finger turns slowly in the liquid, lagging and overshooting a
+      // little, to point at the pointer; left alone it drifts, pointing up.
+      update(st, step, pointer) {
+        const a = step - st.castAt;
+        let target = pointer ? Math.atan2(pointer[1] - CY, pointer[0] - CX) : -Math.PI / 2 + Math.sin(step / 110) * 0.7;
+        if (a >= 0 && a < SNAP + 2) target = st.th;
+        let d = target - st.th;
+        while (d > Math.PI) d -= TAU;
+        while (d < -Math.PI) d += TAU;
+        st.w = (st.w + d * 0.05) * 0.84;
+        st.th += st.w;
+      },
+      click(st, step) { if (step - st.castAt > CAST) st.castAt = step; },
+      draw(p, st, { step, calm }) {
+        const a = calm ? -1 : step - st.castAt, casting = a >= 0 && a < CAST;
+        const burst = casting && a >= SNAP ? a - SNAP : -1;
+        // Clenching, the whole jar trembles; at the snap the lid jumps and
+        // clatters back down, and the gold flashes.
+        const shake = casting && a >= 2 && a < SNAP + 3 ? (step % 2 ? 1 : -1) : 0;
+        const lidUp = burst >= 0 && burst < 6 ? [3, 3, 1, 0, 1, 0][burst] : 0;
+        const gold = burst >= 0 && burst < 4 ? { g: 'glint' } : {};
+        const bob = calm ? 0 : Math.round(Math.sin((step / 64) * TAU));
+
+        // The power radiating out: a glow, rays and rings, inside REACH.
+        if (burst >= 0 && burst < 26) {
+          const k = 1 - burst / 26;
+          p.glow(CX, CY, REACH, 'g', 0.5 * k);
+          for (let i = 0; i < 14; i++) {
+            if ((i + (step >> 1)) % 4 === 0) continue;
+            const th = (i / 14) * TAU + 0.2, len = Math.min(3 + burst * 2.5, i % 2 ? 5 : 8);
+            for (let r = 14; r < 14 + len && r <= REACH; r++) p.px(CX + Math.cos(th) * r, CY + Math.sin(th) * r, i % 2 ? 'r' : 'g', k + 0.3);
+          }
+          for (const [ring, ink] of [[13 + burst * 0.9, 'g'], [9 + burst * 0.9, 'b']]) {
+            if (ring < 13 || ring > REACH) continue;
+            for (let i = 0; i < 80; i++) {
+              const th = (i / 80) * TAU;
+              p.px(CX + Math.cos(th) * ring, CY + Math.sin(th) * ring, ink, k * clamp((REACH - ring) / 4));
+            }
+          }
+        }
+        const all = p.capture(() => {
+          // The liquid, tinted, glowing as the power goes through it.
+          for (let y = GLASS[0] + 1; y <= GLASS[1]; y++) for (let x = IN[0]; x <= IN[1]; x++) {
+            p.px(x, y, burst >= 0 && burst < 14 ? 'o' : 'v', burst >= 0 && burst < 14 ? 0.45 * (1 - burst / 14) + 0.2 : y === GLASS[0] + 1 ? 0.4 : 0.2);
+          }
+          // Bubbles rising, and a rush of them at the snap.
+          const n = burst >= 0 && burst < 16 ? 12 : 4;
+          if (!calm) for (let i = 0; i < n; i++) {
+            const speed = i < 4 ? 0.25 : 1.2, life = (GLASS[1] - GLASS[0]) / speed;
+            const t = ((step - (i < 4 ? 0 : st.castAt + SNAP)) * speed + R('bub', i) * (GLASS[1] - GLASS[0])) % (GLASS[1] - GLASS[0]);
+            if (i >= 4 && (burst < 0 || burst * 1.2 > life)) continue;
+            p.px(IN[0] + 1 + R('bx', i) * (IN[1] - IN[0] - 2) + Math.sin(t * 0.4 + i) * 0.8, GLASS[1] - t, 'w', 0.7);
+          }
+          finger(p, CX, CY + bob, st.th, curlAt(a));
+          // A shine down the glass.
+          for (let y = GLASS[0] + 3; y < GLASS[1] - 2; y++) if (y % 5 !== 0) p.px(IN[0] + 1, y, 'w', 0.45);
+          // Pillars either side, and the pointed arches of the tracery.
+          for (let y = GLASS[0]; y <= GLASS[1]; y++) {
+            p.px(X0, y, '#'); p.px(X0 + 1, y, gold.g || 'g');
+            p.px(X0 + 21, y, gold.g || 'g'); p.px(X0 + 22, y, '#');
+          }
+          for (const ac of [CX - 6, CX, CX + 6]) for (let k = 0; k <= 3; k++) {
+            p.px(ac - k, GLASS[0] + k, gold.g || 'g'); p.px(ac + k, GLASS[0] + k, gold.g || 'g');
+          }
+          for (let x = IN[0]; x <= IN[1]; x++) p.px(x, GLASS[0], gold.g || 'g');
+          p.sprite(FOOT, X0, BASE - FOOT.length, { map: gold });
+          p.sprite(LID, X0, LIDY - lidUp, { map: gold });
+        });
+        for (const [x, y, ink, al] of all) p.px(x + shake, y, ink, al);
       },
     });
   }
