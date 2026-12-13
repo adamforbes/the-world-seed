@@ -8,9 +8,9 @@
 // doc. Decorative only.
 //
 // They're pixel art drawn the way the Era Cards banner is: one pixel size,
-// every pixel a solid colour. Nothing is see-through: a thing fading in or
+// every pixel a solid color. Nothing is see-through: a thing fading in or
 // out steps through paler mixes of its ink with the paper, an ordered
-// dither between neighbouring steps fixed to its own pixels, and a glow is
+// dither between neighboring steps fixed to its own pixels, and a glow is
 // a halo of such steps behind the figure, not a soft gradient. What turns
 // is traced back pixel by pixel, so it never blurs, and the card that flips
 // shades a dithered step as it turns from the light.
@@ -40,7 +40,7 @@
 
 (function () {
   const { TAU, clamp, lerp, smooth } = SceneKit;
-  const { QUD } = GlyphKit;
+  const TILE = GlyphKit.INKS;  // the tile scenes' palette, for the shared inks
   const R = (...k) => GlyphKit.rnd(...k);
 
   // A sprite pixel is 4 canvas pixels square, so the 320-pixel canvas of a
@@ -57,8 +57,8 @@
   // read as drawn in dark ink there too, kept at 3:1 against the paper; every
   // other ink is at least that, except 'k', which is always edged in ink.
   const INKS = {
-    dark: { '#': '#5d6779', faint: '#e6dfcf', r: QUD.dark.R, b: QUD.dark.B, g: '#b8864e', v: QUD.dark.g, m: '#a9493a', p: '#e89a80', k: '#433a31', o: '#eeb041', e: '#5d6779', n: '#9a958a', u: '#c4ab6c', w: '#fffaf0', glint: '#e6bf85', flash: '#ffffff', paper: QUD.dark.paper },
-    light: { '#': QUD.light.Y, faint: QUD.light.Y, r: QUD.light.R, b: QUD.light.B, g: '#9a6a2c', v: QUD.light.g, m: '#7d2c1e', p: '#e0937a', k: QUD.light.Y, o: '#d8941e', e: QUD.light.Y, n: '#8d8371', u: '#a89058', w: '#fffdf8', glint: '#cf9d55', flash: '#ffffff', paper: QUD.light.paper },
+    dark: { '#': '#5d6779', faint: '#e6dfcf', r: TILE.dark.ember, b: TILE.dark.azure, g: '#b8864e', v: TILE.dark.pine, m: '#a9493a', p: '#e89a80', k: '#433a31', o: '#eeb041', e: '#5d6779', n: '#9a958a', u: '#c4ab6c', w: '#fffaf0', glint: '#e6bf85', flash: '#ffffff', paper: TILE.dark.paper },
+    light: { '#': TILE.light.bone, faint: TILE.light.bone, r: TILE.light.ember, b: TILE.light.azure, g: '#9a6a2c', v: TILE.light.pine, m: '#7d2c1e', p: '#e0937a', k: TILE.light.bone, o: '#d8941e', e: TILE.light.bone, n: '#8d8371', u: '#a89058', w: '#fffdf8', glint: '#cf9d55', flash: '#ffffff', paper: TILE.light.paper },
   };
   // Faint ink is ink at 38% on the paper, mixed in advance so it's solid:
   // where figures overlap, one doesn't show through the other.
@@ -1548,7 +1548,7 @@
         p.turn(list, NAIL[0], NAIL[1], th);
         p.sprite(NAILED, Math.round(NAIL[0]) - 1, NAIL[1] - 1);
         if (painting) {
-          // The brush: bristles in the new colour, a ferrule and a handle.
+          // The brush: bristles in the new color, a ferrule and a handle.
           let bx, by;
           if (a < DIVE) { bx = [PX + PW + 5, PX + PW + 6, PX + PW + 8, PX + 2][a]; by = PY + [5, 5, 4, 0][a]; }
           else if (a < FLICK) {

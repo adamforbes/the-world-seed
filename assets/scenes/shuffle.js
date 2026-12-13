@@ -3,7 +3,7 @@
 // tarot reading. Each card's face and back are drawn in the site's glyph
 // tiles: pips for the number cards, a figure for the courts and a radiant pip
 // for the Ace, all inside a tarot frame. Each Era's deck has its own back in
-// its own colour.
+// its own color.
 //
 // The cards move freely and smoothly, but they stay pixel art with one pixel
 // size (two canvas pixels, like the map's tiles): the table is drawn at that
@@ -18,7 +18,7 @@
 // down, so none slides through another, and none ever leaves the frame.
 //
 //   hover      a card lifts and turns face up
-//   click      flip it, with a burst of its Era's colour
+//   click      flip it, with a burst of its Era's color
 //   on a pile  deal that Era out in a fan
 //   the table  gather everything up now, or scatter it
 //
@@ -26,7 +26,7 @@
 
 (function () {
   const { TAU, clamp, lerp } = SceneKit;
-  const { rnd, sprite } = GlyphKit;
+  const { rnd, sprite, INKS } = GlyphKit;
 
   const W = 2552, H = 788, FPS = 24, FRAMES = FPS * 12, TICK = 4;
   const STEP_MS = (1000 * TICK) / FPS;
@@ -35,8 +35,8 @@
   const TOP = REACH + 22, BOTTOM = H - REACH - 14;   // where a card's centre may go
 
   const PALETTES = {
-    dark: { paper: '#1b1a17', shadow: 0.5, puff: '#b1c9c3', glow: ['#e07a90', '#e0b155', '#a7b56f', '#86a6e0'] },
-    light: { paper: '#f7f3ea', shadow: 0.85, puff: '#7c8f8a', glow: ['#b4415a', '#a8741a', '#5f6b3a', '#3d5f9a'] },
+    dark: { paper: INKS.dark.paper, shadow: 0.5, puff: INKS.dark.flint, glow: ['#e07a90', '#e0b155', '#a7b56f', '#86a6e0'] },
+    light: { paper: INKS.light.paper, shadow: 0.85, puff: INKS.light.flint, glow: ['#b4415a', '#a8741a', '#5f6b3a', '#3d5f9a'] },
   };
 
   // The cards are physical: the same in both themes.

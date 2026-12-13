@@ -1,6 +1,7 @@
-// Shared helpers for the roguelike tile scenes in art/scenes/ (glyph-map,
-// strata): 8×12 bitmap glyphs in the manner of Caves of Qud, a cell grid to
-// draw them on, value noise and the Qud colour set. Load after scene-kit.js.
+// Shared helpers for the tile scenes (glyph-map, multiverse, eras, entities,
+// board, strata): The World Seed's own 8×12 bitmap glyphs, each drawn in one
+// ink plus an optional detail ink, a cell grid to draw them on, value noise
+// and the palette, INKS. Load after scene-kit.js.
 
 (function () {
   const { TAU, hash, lerp, smooth } = SceneKit;
@@ -94,7 +95,7 @@
     quill: ['......##', '.....###', '....###.', '...###..', '..###...', '..##....', '.d......', 'd.......', _, _, _, _],
   });
 
-  // A line glyph joining the cell centre to the named neighbours (N, NE, E,
+  // A line glyph joining the cell center to the named neighbors (N, NE, E,
   // SE, S, SW, W, NW), `width` pixels thick. Used for roots, branches, pipes.
   const DIRS = { N: [0, -1], NE: [1, -1], E: [1, 0], SE: [1, 1], S: [0, 1], SW: [-1, 1], W: [-1, 0], NW: [-1, -1] };
   function connector(dirs, width = 2) {
@@ -140,7 +141,7 @@
     const centre = (c, r) => [ox + c * cw + cw / 2, oy + r * ch + ch / 2];
     const cellOf = (x, y) => [Math.floor((x - ox) / cw), Math.floor((y - oy) / ch)];
 
-    // Draw one cell. Colours are palette keys; `flip` mirrors the glyph.
+    // Draw one cell. Colors are INKS keys; `flip` mirrors the glyph.
     function put(ctx, P, c, r, { g, fg, dt, bg, alpha = 1, flip = false }) {
       if (c < 0 || r < 0 || c >= cols || r >= rows) return;
       const x = ox + c * cw, y = oy + r * ch;
@@ -194,24 +195,30 @@
     };
   }
 
-  // Colour keys follow Qud's palette letters. Light is the same set inked
-  // darker for cream paper.
-  const QUD = {
+  // The World Seed's palette: the site's paper and sixteen inks in eight
+  // pairs, a dim one then a bright one, for sea, sky, leaf, earth, fire,
+  // flame, bloom and stone. Every dark ink keeps at least 4:1 contrast with
+  // the paper and 3:1 with the scenes' dark grounds, and no two inks are near
+  // twins. Nine of them stay clearly apart in hue for telling players apart:
+  // ember, blaze, gold, fern, tide, azure, cobalt, plum and orchid. Light is
+  // the same set inked darker for cream paper; there bone is the darkest ink,
+  // and foam is darker than tide. Scenes add their own grounds and shades.
+  const INKS = {
     dark: {
       paper: '#1b1a17',
-      K: '#24504d', c: '#40a4b9', C: '#77bfcf', b: '#3a7ee0', B: '#5fb4ff',
-      g: '#009403', G: '#00c420', w: '#98875f', W: '#cfc041',
-      r: '#a64a2e', R: '#d74200', o: '#f15f22', O: '#e99f10',
-      m: '#b154cf', M: '#da5bd6', y: '#b1c9c3', Y: '#f2efe6',
+      tide: '#1296ab', foam: '#8bdcd6', cobalt: '#6676d8', azure: '#7bc8f6',
+      pine: '#3e9c58', fern: '#a0d54c', loam: '#b3836a', gold: '#f1d861',
+      rust: '#c25e53', ember: '#f14348', blaze: '#f57f3a', amber: '#fead52',
+      plum: '#a262b6', orchid: '#f780bc', flint: '#b2b2c7', bone: '#f4e6ce',
     },
     light: {
       paper: '#f7f3ea',
-      K: '#c4d7d2', c: '#3b8fa1', C: '#1c6577', b: '#2b55a8', B: '#2f6fc4',
-      g: '#2d7a1f', G: '#3d9629', w: '#8a774b', W: '#a8871c',
-      r: '#9a3f25', R: '#c2461b', o: '#d4561c', O: '#c7850e',
-      m: '#8a3fa8', M: '#b2479e', y: '#7c8f8a', Y: '#1d2b2a',
+      tide: '#016f82', foam: '#005e66', cobalt: '#404aaf', azure: '#0278b6',
+      pine: '#23723b', fern: '#4f7b02', loam: '#84573c', gold: '#967f02',
+      rust: '#943931', ember: '#c73332', blaze: '#c95502', amber: '#c16f06',
+      plum: '#79368d', orchid: '#ba3f7f', flint: '#727289', bone: '#202633',
     },
   };
 
-  window.GlyphKit = { GW, GH, GLYPHS, define, connector, dirTo, sprite, grid, rnd, noise, QUD };
+  window.GlyphKit = { GW, GH, GLYPHS, define, connector, dirTo, sprite, grid, rnd, noise, INKS };
 })();

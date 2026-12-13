@@ -15,7 +15,7 @@
 
 (function () {
   const { TAU, wave, cycle, clamp, smooth, blob } = SceneKit;
-  const { rnd, noise, QUD } = GlyphKit;
+  const { rnd, noise, INKS } = GlyphKit;
 
   const W = 1152, H = 432, FPS = 24, FRAMES = FPS * 12, TICK = 4;
   const COLS = 72, ROWS = 18;
@@ -24,12 +24,14 @@
 
   const PALETTES = {
     dark: {
-      ...QUD.dark,
+      ...INKS.dark,
+      deep: '#334660',
       jBg: '#11251a', jBg2: '#0d1d15', dBg: '#29230f', dBg2: '#332a12', fBg: '#25152a', fBg2: '#1e1123', iBg: '#2b2711',
       scorch: '#1e1412', stone: '#9aa3b5', pulse: 0.2,
     },
     light: {
-      ...QUD.light,
+      ...INKS.light,
+      deep: '#ccd9e8',
       jBg: '#e2ead2', jBg2: '#d6e2c3', dBg: '#f1e4c1', dBg2: '#ecdcb0', fBg: '#eedbe8', fBg2: '#e6cfe0', iBg: '#f0e6be',
       scorch: '#ddd0c8', stone: '#5a6274', pulse: 0.22,
     },
@@ -62,35 +64,35 @@
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const [x, y] = centre(c, r), q = rnd('b', c, r), k = clump(x, y), n = biome(x, y);
     const add = (set, tile) => sets[set].push([c, r, tile]);
-    if (isle.contains(x, y)) add('isle', c === SEED[0] && r === SEED[1] ? { bg: 'iBg', g: 'seed', fg: 'G', dt: 'O' } : { bg: 'iBg', g: q < 0.5 ? 'grass' : 'dot', fg: q < 0.5 ? 'G' : 'W' });
+    if (isle.contains(x, y)) add('isle', c === SEED[0] && r === SEED[1] ? { bg: 'iBg', g: 'seed', fg: 'fern', dt: 'amber' } : { bg: 'iBg', g: q < 0.5 ? 'grass' : 'dot', fg: q < 0.5 ? 'fern' : 'gold' });
     else if (west.contains(x, y)) {
       const bg = ground('jBg', x, y);
-      add('west', { bg, g: q < 0.25 ? 'grass' : q < 0.32 ? 'dot' : null, fg: q < 0.25 ? 'g' : 'w' });
-      if (lake.contains(x, y)) add('water', { bg, g: 'approx', fg: 'B', water: true });
-      else if (k > 0.55 && n > 0.3) add('forest', { bg, g: y < 180 ? 'fir' : 'club', fg: tone(x + 300, y) > 0.5 ? 'G' : 'g', dt: 'w' });
+      add('west', { bg, g: q < 0.25 ? 'grass' : q < 0.32 ? 'dot' : null, fg: q < 0.25 ? 'pine' : 'loam' });
+      if (lake.contains(x, y)) add('water', { bg, g: 'approx', fg: 'azure', water: true });
+      else if (k > 0.55 && n > 0.3) add('forest', { bg, g: y < 180 ? 'fir' : 'club', fg: tone(x + 300, y) > 0.5 ? 'fern' : 'pine', dt: 'loam' });
     } else if (east.contains(x, y)) {
       const bg = ground('dBg', x, y);
-      add('east', { bg, g: q < 0.4 ? 'dot' : null, fg: 'w' });
-      if (Math.abs(c - VOLCANO[0]) <= 1 && Math.abs(r - VOLCANO[1]) <= 1 && !(c === VOLCANO[0] && r === VOLCANO[1]) && r >= VOLCANO[1]) add('volcano', { bg, g: 'mountain', fg: 'r', dt: 'r' });
-      else if (n > 0.55 && k > 0.35) add('dunes', { bg, g: 'hill', fg: k > 0.6 ? 'O' : 'W' });
-      else if (n < 0.35) add('dunes', { bg, g: 'shade1', fg: 'y' });
-      if (Math.hypot(x - 820, y - 90) < 70 && q < 0.5) add('scars', { bg: 'scorch', g: 'shade1', fg: q < 0.25 ? 'R' : 'r' });
+      add('east', { bg, g: q < 0.4 ? 'dot' : null, fg: 'loam' });
+      if (Math.abs(c - VOLCANO[0]) <= 1 && Math.abs(r - VOLCANO[1]) <= 1 && !(c === VOLCANO[0] && r === VOLCANO[1]) && r >= VOLCANO[1]) add('volcano', { bg, g: 'mountain', fg: 'rust', dt: 'rust' });
+      else if (n > 0.55 && k > 0.35) add('dunes', { bg, g: 'hill', fg: k > 0.6 ? 'amber' : 'gold' });
+      else if (n < 0.35) add('dunes', { bg, g: 'shade1', fg: 'flint' });
+      if (Math.hypot(x - 820, y - 90) < 70 && q < 0.5) add('scars', { bg: 'scorch', g: 'shade1', fg: q < 0.25 ? 'ember' : 'rust' });
     } else if (south.contains(x, y)) {
       const bg = ground('fBg', x, y);
-      add('south', { bg, g: q < 0.3 ? 'grass' : q < 0.4 ? 'dot' : null, fg: 'm' });
-      if (Math.abs(y - (300 + 14 * Math.sin(x / 45))) < 12 && x > 700) add('ridges', { bg, g: 'mountain', fg: k > 0.5 ? 'M' : 'm', dt: 'Y' });
-      else if (Math.hypot(x - 760, y - 370) < 44) add('fungus', { bg, g: q < 0.5 ? 'crystal' : 'shard', fg: 'C', dt: 'M' });
-      else if (n > 0.55 && k > 0.45) add('fungus', { bg, g: 'mush', fg: k > 0.65 ? 'M' : 'm', dt: 'y' });
+      add('south', { bg, g: q < 0.3 ? 'grass' : q < 0.4 ? 'dot' : null, fg: 'plum' });
+      if (Math.abs(y - (300 + 14 * Math.sin(x / 45))) < 12 && x > 700) add('ridges', { bg, g: 'mountain', fg: k > 0.5 ? 'orchid' : 'plum', dt: 'bone' });
+      else if (Math.hypot(x - 760, y - 370) < 44) add('fungus', { bg, g: q < 0.5 ? 'crystal' : 'shard', fg: 'foam', dt: 'orchid' });
+      else if (n > 0.55 && k > 0.45) add('fungus', { bg, g: 'mush', fg: k > 0.65 ? 'orchid' : 'plum', dt: 'flint' });
     } else {
       const s = ((x - W / 2) / (W / 2 - 6)) ** 4 + ((y - H / 2) / (H / 2 - 4)) ** 4 + (edgeNoise(x, y) - 0.5) * 0.5;
       if (s < 1) {
         const edge = clamp((1 - s) / 0.5), v = seaNoise(x, y);
-        if (v * edge > 0.32) add('sea', { g: v > 0.62 ? 'approx' : v > 0.5 ? 'tilde' : 'dot', fg: v > 0.62 ? 'C' : v > 0.5 ? 'c' : 'K', sea: true, alpha: clamp(edge * 2) });
+        if (v * edge > 0.32) add('sea', { g: v > 0.62 ? 'approx' : v > 0.5 ? 'tilde' : 'dot', fg: v > 0.62 ? 'foam' : v > 0.5 ? 'tide' : 'deep', sea: true, alpha: clamp(edge * 2) });
       }
     }
   }
   // The river runs from the lake to the sea, a cell at a time.
-  for (const [c, r] of cellPath([[200, 172], [228, 210], [262, 246], [292, 282], [330, 318]])) if (west.contains(...centre(c, r))) sets.water.push([c, r, { bg: 'jBg', g: 'approx', fg: 'B', water: true }]);
+  for (const [c, r] of cellPath([[200, 172], [228, 210], [262, 246], [292, 282], [330, 318]])) if (west.contains(...centre(c, r))) sets.water.push([c, r, { bg: 'jBg', g: 'approx', fg: 'azure', water: true }]);
   const tileAt = (cr, tile) => [cr[0], cr[1], tile];
 
   const LANES = [[[380, 300], [600, 330]], [[520, 168], [640, 196]]].map(([a, b]) => cellPath([a, b]).filter(([c, r]) => !west.contains(...centre(c, r)) && !south.contains(...centre(c, r))));
@@ -108,13 +110,13 @@
     { era: 0, cells: sets.water, mode: 'stroke', rate: 2 },
     { era: 0, cells: sets.dunes, mode: 'spread', rate: 6 },
     { era: 0, cells: sets.fungus, mode: 'spread', rate: 6 },
-    { era: 1, cells: HUTS.map((h) => tileAt(h, { bg: 'jBg', g: 'hut', fg: 'R', dt: 'w' })), mode: 'stroke', rate: 1 },
-    { era: 1, cells: [tileAt(TOWER, { bg: 'fBg', g: 'tower', fg: 'y', dt: 'O' })], mode: 'pop' },
-    { era: 1, cells: [tileAt(PYRAMID, { bg: 'dBg', g: 'pyramid', fg: 'W', dt: 'r' })], mode: 'pop' },
-    { era: 1, cells: [tileAt(VOLCANO, { bg: 'dBg', g: 'volcano', fg: 'r', dt: 'R', volcano: true }), ...sets.volcano], mode: 'pop' },
-    { era: 1, cells: MESAS.flatMap((m) => [-1, 0, 1].map((d) => tileAt([m[0] + d, m[1]], { bg: 'dBg', g: 'mesa', fg: 'r', dt: 'R' }))), mode: 'pop' },
+    { era: 1, cells: HUTS.map((h) => tileAt(h, { bg: 'jBg', g: 'hut', fg: 'ember', dt: 'loam' })), mode: 'stroke', rate: 1 },
+    { era: 1, cells: [tileAt(TOWER, { bg: 'fBg', g: 'tower', fg: 'flint', dt: 'amber' })], mode: 'pop' },
+    { era: 1, cells: [tileAt(PYRAMID, { bg: 'dBg', g: 'pyramid', fg: 'gold', dt: 'rust' })], mode: 'pop' },
+    { era: 1, cells: [tileAt(VOLCANO, { bg: 'dBg', g: 'volcano', fg: 'rust', dt: 'ember', volcano: true }), ...sets.volcano], mode: 'pop' },
+    { era: 1, cells: MESAS.flatMap((m) => [-1, 0, 1].map((d) => tileAt([m[0] + d, m[1]], { bg: 'dBg', g: 'mesa', fg: 'rust', dt: 'ember' }))), mode: 'pop' },
     { era: 1, sprite: 'boats' },
-    { era: 2, cells: [...sets.scars, tileAt(PYRAMID, { bg: 'scorch', g: 'ruin', fg: 'w' }), tileAt(HUTS[1], { bg: 'scorch', g: 'shade2', fg: 'r' })], mode: 'spread', rate: 3, from: VOLCANO, event: 'erupt' },
+    { era: 2, cells: [...sets.scars, tileAt(PYRAMID, { bg: 'scorch', g: 'ruin', fg: 'loam' }), tileAt(HUTS[1], { bg: 'scorch', g: 'shade2', fg: 'rust' })], mode: 'spread', rate: 3, from: VOLCANO, event: 'erupt' },
     { era: 3, sprite: 'walker' },
     { era: 3, sprite: 'deer' },
     { era: 3, sprite: 'birds' },
@@ -199,14 +201,14 @@
     for (const s of state.shown.values()) {
       if (s.c < wipe) continue;
       const age = step - s.at;
-      if (age < 1) { put(ctx, P, s.c, s.r, { g: 'dot', fg: 'W' }); continue; }
+      if (age < 1) { put(ctx, P, s.c, s.r, { g: 'dot', fg: 'gold' }); continue; }
       let tile = s.tile;
       if (tile.sea && (s.c * 3 + s.r * 5 + Math.floor(amb / 4)) % 11 === 0) tile = { ...tile, g: tile.g === 'approx' ? 'tilde' : 'approx' };
       if (tile.water) tile = { ...tile, g: (s.c + s.r + Math.floor(amb / 3)) % 3 ? 'approx' : 'tilde' };
-      if (tile.volcano) tile = { ...tile, dt: ['R', 'o', 'O'][Math.floor(amb / 3) % 3] };
+      if (tile.volcano) tile = { ...tile, dt: ['ember', 'blaze', 'amber'][Math.floor(amb / 3) % 3] };
       put(ctx, P, s.c, s.r, age < 2 ? { ...tile, alpha: (tile.alpha ?? 1) * 0.6 } : tile);
     }
-    if (wipe >= 0) for (let r = 0; r < ROWS; r++) put(ctx, P, Math.floor(wipe), r, { g: 'shade2', fg: 'K', alpha: 0.6 });
+    if (wipe >= 0) for (let r = 0; r < ROWS; r++) put(ctx, P, Math.floor(wipe), r, { g: 'shade2', fg: 'deep', alpha: 0.6 });
   }
 
   function drawLife(ctx, P, step, amb) {
@@ -215,29 +217,29 @@
     if (shown(...VOLCANO)) {
       const e = state.events.erupt, k = e !== undefined ? step - e : Infinity;
       if (k < 24) {
-        for (let up = 1; up <= Math.min(k + 1, 3); up++) put(ctx, P, VOLCANO[0], VOLCANO[1] - up, { g: up === 3 ? 'shade2' : 'flame', fg: up === 3 ? 'y' : 'R', dt: 'W' });
-        for (let i = 0; i < 3; i++) put(ctx, P, VOLCANO[0] + Math.round((rnd('spit', step, i) - 0.5) * 6), VOLCANO[1] - 1 - Math.floor(rnd('spitu', step, i) * 2), { g: 'dot', fg: i ? 'o' : 'W' });
+        for (let up = 1; up <= Math.min(k + 1, 3); up++) put(ctx, P, VOLCANO[0], VOLCANO[1] - up, { g: up === 3 ? 'shade2' : 'flame', fg: up === 3 ? 'flint' : 'ember', dt: 'gold' });
+        for (let i = 0; i < 3; i++) put(ctx, P, VOLCANO[0] + Math.round((rnd('spit', step, i) - 0.5) * 6), VOLCANO[1] - 1 - Math.floor(rnd('spitu', step, i) * 2), { g: 'dot', fg: i ? 'blaze' : 'gold' });
       } else {
         const t = cycle(amb / 48, 1);
-        put(ctx, P, VOLCANO[0] + Math.round(t * 2), VOLCANO[1] - 1 - Math.floor(t * 3), { g: 'shade1', fg: 'y', alpha: 0.6 * (1 - t) });
+        put(ctx, P, VOLCANO[0] + Math.round(t * 2), VOLCANO[1] - 1 - Math.floor(t * 3), { g: 'shade1', fg: 'flint', alpha: 0.6 * (1 - t) });
       }
     }
     if (state.sprites.has('boats')) LANES.forEach((lane, i) => {
       if (lane.length < 2) return;
       const span = lane.length - 1, k = (Math.floor(amb / 3) + i * 4) % (span * 2), j = k < span ? k : span * 2 - k;
-      put(ctx, P, ...lane[j], { g: 'boat', fg: 'Y', dt: 'w', flip: k >= span });
+      put(ctx, P, ...lane[j], { g: 'boat', fg: 'bone', dt: 'loam', flip: k >= span });
     });
     if (state.sprites.has('walker')) {
       const [c, r] = WALKER[Math.floor(amb / 2) % WALKER.length];
-      put(ctx, P, c, r, { bg: 'dBg', g: 'walker', fg: 'Y', dt: 'o' });
+      put(ctx, P, c, r, { bg: 'dBg', g: 'walker', fg: 'bone', dt: 'blaze' });
     }
     if (state.sprites.has('deer')) {
       const span = DEER.length - 1, k = Math.floor(amb / 4) % (span * 2), j = k < span ? k : span * 2 - k;
-      put(ctx, P, ...DEER[j], { bg: 'jBg', g: k % 3 ? 'deer' : 'deerGraze', fg: 'w', flip: k >= span });
+      put(ctx, P, ...DEER[j], { bg: 'jBg', g: k % 3 ? 'deer' : 'deerGraze', fg: 'loam', flip: k >= span });
     }
     if (state.sprites.has('birds')) for (let i = 0; i < 3; i++) {
       const a = amb * 0.12 + (i * TAU) / 3;
-      put(ctx, P, 14 + Math.round(Math.cos(a) * 4), 4 + Math.round(Math.sin(a)), { g: (amb + i) % 2 ? 'birdUp' : 'birdDown', fg: 'Y' });
+      put(ctx, P, 14 + Math.round(Math.cos(a) * 4), 4 + Math.round(Math.sin(a)), { g: (amb + i) % 2 ? 'birdUp' : 'birdDown', fg: 'bone' });
     }
     // The finale: the Seed's pulse rolls out over everything drawn.
     const p = state.events.pulse;
@@ -245,12 +247,12 @@
       const k = (step - p) / 30, radius = k * 700, [sx, sy] = centre(...SEED);
       for (const s of state.shown.values()) {
         const [x, y] = centre(s.c, s.r);
-        if (Math.abs(Math.hypot(x - sx, y - sy) - radius) < 22) put(ctx, P, s.c, s.r, s.tile.sea ? { g: 'approx', fg: 'O', alpha: 1 - smooth(k) } : { bg: 'O', alpha: P.pulse * (1 - smooth(k)) });
+        if (Math.abs(Math.hypot(x - sx, y - sy) - radius) < 22) put(ctx, P, s.c, s.r, s.tile.sea ? { g: 'approx', fg: 'amber', alpha: 1 - smooth(k) } : { bg: 'amber', alpha: P.pulse * (1 - smooth(k)) });
       }
     }
     if (shown(...SEED)) {
-      put(ctx, P, ...SEED, { bg: 'O', alpha: 0.2 + 0.2 * wave(amb / 18, 1) });
-      put(ctx, P, ...SEED, { g: 'seed', fg: 'G', dt: 'O' });
+      put(ctx, P, ...SEED, { bg: 'amber', alpha: 0.2 + 0.2 * wave(amb / 18, 1) });
+      put(ctx, P, ...SEED, { g: 'seed', fg: 'fern', dt: 'amber' });
     }
   }
 
@@ -261,14 +263,14 @@
     ctx.fillStyle = P.paper;
     ctx.fillRect(0, 0, W, H);
     // A blank board: a faint grid of dots that frays out at the edges.
-    for (const [c, r, a] of GRID) if (!state.shown.has(key(c, r))) put(ctx, P, c, r, { g: 'dot', fg: 'K', alpha: a });
+    for (const [c, r, a] of GRID) if (!state.shown.has(key(c, r))) put(ctx, P, c, r, { g: 'dot', fg: 'deep', alpha: a });
     drawShown(ctx, P, step, amb);
     drawLife(ctx, P, step, amb);
     for (const s of state.splashes) {
       const k = step - s.born;
-      for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) put(ctx, P, s.c + dc * (k > 1 ? 2 : 1), s.r + dr, { g: 'dot', fg: 'Y', alpha: 1 - k / 4 });
+      for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) put(ctx, P, s.c + dc * (k > 1 ? 2 : 1), s.r + dr, { g: 'dot', fg: 'bone', alpha: 1 - k / 4 });
     }
-    if (state.pointer) put(ctx, P, ...state.pointer, { g: 'quill', fg: 'Y', dt: 'w' });
+    if (state.pointer) put(ctx, P, ...state.pointer, { g: 'quill', fg: 'bone', dt: 'loam' });
   }
 
   SceneKit.register({

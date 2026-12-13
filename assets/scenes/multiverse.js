@@ -1,6 +1,6 @@
 // Home page hero: the multiverse. Bubble universes drift in the void around
 // the World Seed's own world, tied to it by threads of light. Each bubble is a
-// whole world in tiles, in the Caves of Qud manner of glyph-map, and each has
+// whole world in glyph tiles, like glyph-map, and each has
 // another self: the same place down a different road.
 //
 //   the World Seed     our world in miniature        / after the Era of Ruin
@@ -24,7 +24,7 @@
 
 (function () {
   const { TAU, wave, clamp, smooth } = SceneKit;
-  const { rnd, noise, connector, dirTo, QUD } = GlyphKit;
+  const { rnd, noise, connector, dirTo, INKS } = GlyphKit;
 
   const W = 2552, H = 788, FPS = 24, FRAMES = FPS * 12;
   const TICK = 4;               // frames per step: tiles change at 6 Hz, like game turns
@@ -34,12 +34,13 @@
   const key = (...k) => k.join(',');
   const blank = '........';
 
-  // Each universe has its own colours. A few of them are windows onto night
+  // Each universe has its own colors. A few of them are windows onto night
   // or space, which stay dark in the light theme too.
   const PALETTES = {
     dark: {
-      ...QUD.dark,
-      veil: '#7b8cff', starC: '#f2efe6', bolt: '#ffffff', ghost: '#9fe3e0',
+      ...INKS.dark,
+      deep: '#334660',
+      veil: '#7b8cff', starC: INKS.dark.bone, bolt: '#ffffff', ghost: '#9fe3e0',
       seaBg: '#0f2a33', iBg: '#2b2711', jBg: '#11251a', dBg: '#29230f', fBg: '#25152a', ashBg: '#26241d', murk: '#1b1f1b',
       oBg: '#0c2a44', sand: '#3a3016', stormBg: '#121820',
       slate: '#1f2228', slateD: '#3c4250', stone: '#9aa3b5', lavaBg: '#3a1508',
@@ -50,7 +51,8 @@
       brassBg: '#2a1f10', brassD: '#5a4422',
     },
     light: {
-      ...QUD.light,
+      ...INKS.light,
+      deep: '#ccd9e8',
       veil: '#5b6ad0', starC: '#f7f3ea', bolt: '#3b3fb8', ghost: '#2f8f8a',
       seaBg: '#d4e6ea', iBg: '#f0e6be', jBg: '#e2ead2', dBg: '#f1e4c1', fBg: '#eedbe8', ashBg: '#e2ddd0', murk: '#d9dccf',
       oBg: '#bcd7e8', sand: '#f1e2b0', stormBg: '#c9d0d8',
@@ -103,7 +105,7 @@
   };
 
   // Dragon highlands: five clans and a fortress.
-  const CLANS = [[-5, -1, 'W'], [-2, -3, 'G'], [3, -3, 'R'], [5, 0, 'b'], [2, 3, 'm']];
+  const CLANS = [[-5, -1, 'gold'], [-2, -3, 'fern'], [3, -3, 'ember'], [5, 0, 'cobalt'], [2, 3, 'plum']];
   const clanAt = (dc, dr) => CLANS.find(([x, y]) => x === dc && y === dr);
   const lavaAt = (dc, dr) => Math.abs(dc) > 1 && dr === Math.round(2 + Math.sin(dc * 0.7));
   const dragonAt = (amb, i) => {
@@ -145,71 +147,71 @@
 
   const UNIVERSES = {
     seed: {
-      rim: ['G', 'W', 'O'],
+      rim: ['fern', 'gold', 'amber'],
       prime: {
         tile(dc, dr, q) {
-          if (!dc && !dr) return { bg: 'iBg', g: 'seed', fg: 'G', dt: 'O' };
-          if (Math.abs(dc) === 1 && !dr) return { bg: 'iBg', g: 'grass', fg: 'G' };
+          if (!dc && !dr) return { bg: 'iBg', g: 'seed', fg: 'fern', dt: 'amber' };
+          if (Math.abs(dc) === 1 && !dr) return { bg: 'iBg', g: 'grass', fg: 'fern' };
           const l = seedLand(dc, dr);
-          if (l?.land === 'green') return { bg: l.bg, g: q < 0.45 ? 'fir' : q < 0.75 ? 'club' : 'grass', fg: q < 0.6 ? 'G' : 'g', dt: 'w' };
-          if (l?.land === 'gold') return { bg: l.bg, g: q < 0.35 ? 'hill' : q < 0.5 ? 'cactus' : 'dot', fg: q < 0.35 ? 'W' : q < 0.5 ? 'G' : 'w' };
-          if (l?.land === 'pink') return { bg: l.bg, g: q < 0.4 ? 'mush' : q < 0.55 ? 'mountain' : 'grass', fg: q < 0.55 ? 'M' : 'm', dt: 'Y' };
-          return { bg: 'seaBg', g: q < 0.3 ? 'tilde' : q < 0.45 ? 'dot' : null, fg: q < 0.3 ? 'c' : 'K' };
+          if (l?.land === 'green') return { bg: l.bg, g: q < 0.45 ? 'fir' : q < 0.75 ? 'club' : 'grass', fg: q < 0.6 ? 'fern' : 'pine', dt: 'loam' };
+          if (l?.land === 'gold') return { bg: l.bg, g: q < 0.35 ? 'hill' : q < 0.5 ? 'cactus' : 'dot', fg: q < 0.35 ? 'gold' : q < 0.5 ? 'fern' : 'loam' };
+          if (l?.land === 'pink') return { bg: l.bg, g: q < 0.4 ? 'mush' : q < 0.55 ? 'mountain' : 'grass', fg: q < 0.55 ? 'orchid' : 'plum', dt: 'bone' };
+          return { bg: 'seaBg', g: q < 0.3 ? 'tilde' : q < 0.45 ? 'dot' : null, fg: q < 0.3 ? 'tide' : 'deep' };
         },
         anim(at, { amb }) {
           const glow = 0.5 + 0.5 * wave(amb / STEPS, 1);
-          at(0, 0, { bg: 'O', alpha: 0.25 + 0.35 * glow });
-          at(0, 0, { g: 'seed', fg: 'G', dt: glow > 0.5 ? 'W' : 'O' });
+          at(0, 0, { bg: 'amber', alpha: 0.25 + 0.35 * glow });
+          at(0, 0, { g: 'seed', fg: 'fern', dt: glow > 0.5 ? 'gold' : 'amber' });
           for (let i = 0; i < 4; i++) {
             const dc = Math.floor(rnd('sw', i, flick(amb, 3)) * 15) - 7, dr = Math.floor(rnd('swr', i, flick(amb, 3)) * 9) - 4;
-            if (!seedLand(dc, dr) && Math.abs(dc) > 1) at(dc, dr, { bg: 'seaBg', g: 'approx', fg: 'C' });
+            if (!seedLand(dc, dr) && Math.abs(dc) > 1) at(dc, dr, { bg: 'seaBg', g: 'approx', fg: 'foam' });
           }
         },
       },
       echo: {
         tile(dc, dr, q) {
-          if (!dc && !dr) return { bg: 'ashBg', g: 'dot', fg: 'w' };
-          if (seedLand(dc, dr)) return { bg: 'ashBg', g: q < 0.3 ? 'ruin' : q < 0.55 ? 'shade1' : q < 0.65 ? 'bare' : null, fg: q < 0.3 ? 'w' : 'y' };
-          return { bg: 'murk', g: q < 0.25 ? 'tilde' : null, fg: 'y' };
+          if (!dc && !dr) return { bg: 'ashBg', g: 'dot', fg: 'loam' };
+          if (seedLand(dc, dr)) return { bg: 'ashBg', g: q < 0.3 ? 'ruin' : q < 0.55 ? 'shade1' : q < 0.65 ? 'bare' : null, fg: q < 0.3 ? 'loam' : 'flint' };
+          return { bg: 'murk', g: q < 0.25 ? 'tilde' : null, fg: 'flint' };
         },
         anim(at, { amb }) {
           for (let i = 0; i < 3; i++) {
             const k = (amb + i * 5) % 15;
-            if (k < 5) at(-4 + i * 4, -1 - Math.floor(k / 2), { g: 'dot', fg: 'o', alpha: 1 - k / 5 });
+            if (k < 5) at(-4 + i * 4, -1 - Math.floor(k / 2), { g: 'dot', fg: 'blaze', alpha: 1 - k / 5 });
           }
         },
       },
     },
 
     ocean: {
-      rim: ['C', 'B', 'Y'],
+      rim: ['foam', 'azure', 'bone'],
       prime: {
         tile(dc, dr, q) {
           const i = isle(dc, dr);
-          if (i) return { bg: 'sand', g: Math.hypot(dc - i[0], dr - i[1]) < 0.6 || q < 0.3 ? 'club' : 'dot', fg: 'G', dt: 'w' };
-          return { bg: 'oBg', g: q < 0.22 ? 'approx' : q < 0.42 ? 'tilde' : null, fg: q < 0.22 ? 'B' : 'C' };
+          if (i) return { bg: 'sand', g: Math.hypot(dc - i[0], dr - i[1]) < 0.6 || q < 0.3 ? 'club' : 'dot', fg: 'fern', dt: 'loam' };
+          return { bg: 'oBg', g: q < 0.22 ? 'approx' : q < 0.42 ? 'tilde' : null, fg: q < 0.22 ? 'azure' : 'foam' };
         },
         anim(at, { amb }) {
-          at(-5, 1, { bg: 'oBg', g: 'whirl', fg: 'C', flip: amb % 2 === 0 });
+          at(-5, 1, { bg: 'oBg', g: 'whirl', fg: 'foam', flip: amb % 2 === 0 });
           const s = shipAt(amb), wake = shipAt(amb - 3);
-          at(wake.x, wake.y, { bg: 'oBg', g: 'tilde', fg: 'Y' });
-          at(s.x, s.y, { bg: 'oBg', g: 'pship', fg: 'w', dt: 'R', flip: s.flip });
+          at(wake.x, wake.y, { bg: 'oBg', g: 'tilde', fg: 'bone' });
+          at(s.x, s.y, { bg: 'oBg', g: 'pship', fg: 'loam', dt: 'ember', flip: s.flip });
           // Now and then a sea king lifts its head.
           const k = amb % 48;
-          if (k < 3) at(1, -3, { bg: 'oBg', g: 'ring', fg: 'Y' });
+          if (k < 3) at(1, -3, { bg: 'oBg', g: 'ring', fg: 'bone' });
           else if (k < 14) {
-            at(1, -3, { bg: 'oBg', g: 'head', fg: 'G' });
-            if (k > 5) at(-1, -3, { bg: 'oBg', g: 'hump', fg: 'G' });
+            at(1, -3, { bg: 'oBg', g: 'head', fg: 'fern' });
+            if (k > 5) at(-1, -3, { bg: 'oBg', g: 'hump', fg: 'fern' });
           }
         },
       },
       echo: {
         tile(dc, dr, q) {
-          if (isle(dc, dr)) return { bg: 'stormBg', g: 'shade2', fg: 'w' };
-          return { bg: 'stormBg', g: q < 0.35 ? 'approx' : q < 0.6 ? 'tilde' : null, fg: q < 0.15 ? 'Y' : 'c' };
+          if (isle(dc, dr)) return { bg: 'stormBg', g: 'shade2', fg: 'loam' };
+          return { bg: 'stormBg', g: q < 0.35 ? 'approx' : q < 0.6 ? 'tilde' : null, fg: q < 0.15 ? 'bone' : 'tide' };
         },
         anim(at, { amb }) {
-          for (let dr = -5; dr <= 5; dr++) for (let dc = -8; dc <= 8; dc++) if ((dr * 2 + dc * 3 - amb + 400) % 5 === 0) at(dc, dr, { g: 'rain', fg: 'y' });
+          for (let dr = -5; dr <= 5; dr++) for (let dc = -8; dc <= 8; dc++) if ((dr * 2 + dc * 3 - amb + 400) % 5 === 0) at(dc, dr, { g: 'rain', fg: 'flint' });
           const s = shipAt(amb + 30);
           at(s.x, s.y, { bg: 'stormBg', g: 'pship', fg: 'ghost', dt: 'ghost', alpha: 0.85, flip: s.flip });
           if (amb % 30 < 2) {
@@ -225,29 +227,29 @@
     },
 
     dragon: {
-      rim: ['R', 'O', 'W'],
+      rim: ['ember', 'amber', 'gold'],
       prime: {
         tile(dc, dr, q, n) {
-          if (!dc && dr === 1) return { bg: 'slate', g: 'tower', fg: 'stone', dt: 'O' };
+          if (!dc && dr === 1) return { bg: 'slate', g: 'tower', fg: 'stone', dt: 'amber' };
           if (Math.abs(dc) === 1 && dr === 1) return { bg: 'slate', g: 'ruin', fg: 'stone' };
           const clan = clanAt(dc, dr);
           if (clan) return { bg: 'slate', g: 'flag', fg: 'stone', dt: clan[2] };
-          if (lavaAt(dc, dr)) return { bg: 'lavaBg', g: 'tilde', fg: 'R' };
-          if (n > 0.58) return { bg: 'slate', g: 'mountain', fg: 'stone', dt: 'Y' };
+          if (lavaAt(dc, dr)) return { bg: 'lavaBg', g: 'tilde', fg: 'ember' };
+          if (n > 0.58) return { bg: 'slate', g: 'mountain', fg: 'stone', dt: 'bone' };
           if (n > 0.45) return { bg: 'slate', g: 'hill', fg: 'slateD' };
           return { bg: 'slate', g: q < 0.3 ? 'shade1' : null, fg: 'slateD' };
         },
         anim(at, { amb }) {
           for (let dc = -7; dc <= 7; dc++) {
             const dr = Math.round(2 + Math.sin(dc * 0.7));
-            if (lavaAt(dc, dr) && rnd('lava', dc, flick(amb, 2)) < 0.3) at(dc, dr, { bg: 'lavaBg', g: 'tilde', fg: 'o' });
+            if (lavaAt(dc, dr) && rnd('lava', dc, flick(amb, 2)) < 0.3) at(dc, dr, { bg: 'lavaBg', g: 'tilde', fg: 'blaze' });
           }
           for (let i = 0; i < 2; i++) {
             const d = dragonAt(amb, i), ahead = d.flip ? -1 : 1;
-            at(d.x, d.y, { bg: 'slate', g: (amb + i) % 2 ? 'dragonUp' : 'dragonDown', fg: i ? 'C' : 'R', dt: 'W', flip: d.flip });
+            at(d.x, d.y, { bg: 'slate', g: (amb + i) % 2 ? 'dragonUp' : 'dragonDown', fg: i ? 'foam' : 'ember', dt: 'gold', flip: d.flip });
             if ((amb + i * 17) % 34 < 4) {
-              at(d.x + ahead, d.y, { bg: 'slate', g: 'flame', fg: 'R', dt: 'W', flip: d.flip });
-              at(d.x + ahead * 2, d.y, { bg: 'slate', g: 'flame', fg: 'o', dt: 'O', flip: d.flip });
+              at(d.x + ahead, d.y, { bg: 'slate', g: 'flame', fg: 'ember', dt: 'gold', flip: d.flip });
+              at(d.x + ahead * 2, d.y, { bg: 'slate', g: 'flame', fg: 'blaze', dt: 'amber', flip: d.flip });
             }
           }
         },
@@ -256,47 +258,47 @@
         tile(dc, dr, q, n) {
           const clan = clanAt(dc, dr);
           if (clan) return { bg: 'slate', g: 'tent', fg: clan[2], dt: clan[2] };
-          if (dr === 2 && dc >= -5 && dc <= -3) return { bg: 'slate', g: dc === -3 ? 'dskull' : 'ribs', fg: 'Y' };
+          if (dr === 2 && dc >= -5 && dc <= -3) return { bg: 'slate', g: dc === -3 ? 'dskull' : 'ribs', fg: 'bone' };
           if (!dc && dr === 1) return { bg: 'slate', g: 'ruin', fg: 'stone' };
-          if (lavaAt(dc, dr)) return { bg: 'slate', g: 'shade1', fg: 'w' };
-          if (n > 0.58) return { bg: 'slate', g: 'mountain', fg: 'stone', dt: 'Y' };
+          if (lavaAt(dc, dr)) return { bg: 'slate', g: 'shade1', fg: 'loam' };
+          if (n > 0.58) return { bg: 'slate', g: 'mountain', fg: 'stone', dt: 'bone' };
           if (n > 0.45) return { bg: 'slate', g: 'hill', fg: 'slateD' };
           return { bg: 'slate', g: q < 0.3 ? 'shade1' : null, fg: 'slateD' };
         },
         anim(at, { amb }) {
-          CLANS.forEach(([x, y], i) => at(x, y + 1, { bg: 'slate', g: 'flame', fg: rnd('fire', i, amb) < 0.5 ? 'o' : 'R', dt: 'W' }));
+          CLANS.forEach(([x, y], i) => at(x, y + 1, { bg: 'slate', g: 'flame', fg: rnd('fire', i, amb) < 0.5 ? 'blaze' : 'ember', dt: 'gold' }));
         },
       },
     },
 
     burrow: {
-      rim: ['R', 'w', 'G'],
+      rim: ['ember', 'loam', 'fern'],
       prime: {
         tile(dc, dr, q, n) {
-          if (!dc && dr === -4) return { bg: 'meadow', g: 'tower', fg: 'R', dt: 'W' };
-          if (wallAt(dc, dr)) return { bg: 'meadow', g: 'brick', fg: 'R' };
-          if (dr === -2 && Math.abs(dc) < 3) return { bg: 'meadow', g: 'flower', fg: ['M', 'W', 'R'][Math.floor(q * 3)], dt: 'W' };
-          if (doorAt(dc, dr)) return { bg: 'meadow', g: 'burrow', fg: 'oak', dt: 'w' };
-          if (dr === laneY(dc)) return { bg: 'meadow', g: 'dot', fg: 'w' };
-          if (n > 0.6) return { bg: 'meadow', g: 'club', fg: 'oak', dt: 'w' };
-          return { bg: 'meadow', g: q < 0.1 ? 'flower' : q < 0.35 ? 'grass' : null, fg: q < 0.1 ? 'M' : 'g', dt: 'W' };
+          if (!dc && dr === -4) return { bg: 'meadow', g: 'tower', fg: 'ember', dt: 'gold' };
+          if (wallAt(dc, dr)) return { bg: 'meadow', g: 'brick', fg: 'ember' };
+          if (dr === -2 && Math.abs(dc) < 3) return { bg: 'meadow', g: 'flower', fg: ['orchid', 'gold', 'ember'][Math.floor(q * 3)], dt: 'gold' };
+          if (doorAt(dc, dr)) return { bg: 'meadow', g: 'burrow', fg: 'oak', dt: 'loam' };
+          if (dr === laneY(dc)) return { bg: 'meadow', g: 'dot', fg: 'loam' };
+          if (n > 0.6) return { bg: 'meadow', g: 'club', fg: 'oak', dt: 'loam' };
+          return { bg: 'meadow', g: q < 0.1 ? 'flower' : q < 0.35 ? 'grass' : null, fg: q < 0.1 ? 'orchid' : 'pine', dt: 'gold' };
         },
         anim(at, { amb }) {
-          DOORS.forEach(([x, y], i) => at(x, y - 1, { g: 'dot', fg: rnd('lamp', i, flick(amb, 2)) < 0.8 ? 'O' : 'W' }));
+          DOORS.forEach(([x, y], i) => at(x, y - 1, { g: 'dot', fg: rnd('lamp', i, flick(amb, 2)) < 0.8 ? 'amber' : 'gold' }));
           for (let i = 0; i < 3; i++) {
             const span = LANE.length - 1, k = (Math.floor(amb / 2) + i * 5) % (span * 2);
             const j = k < span ? k : span * 2 - k;
             const [x, y] = LANE[j];
-            at(x, y, { bg: 'meadow', g: 'mouse', fg: 'w', dt: 'Y', flip: k >= span });
+            at(x, y, { bg: 'meadow', g: 'mouse', fg: 'loam', dt: 'bone', flip: k >= span });
           }
         },
       },
       echo: {
         tile(dc, dr, q, n) {
-          if (!dc && dr === -4) return { bg: 'snowBg', g: 'tower', fg: 'R', dt: 'O' };
-          if (wallAt(dc, dr)) return { bg: 'snowBg', g: 'brick', fg: 'R' };
-          if (doorAt(dc, dr)) return { bg: 'snowBg', g: 'burrow', fg: 'w', dt: 'O' };
-          if (n > 0.6) return { bg: 'snowBg', g: 'bare', fg: 'w' };
+          if (!dc && dr === -4) return { bg: 'snowBg', g: 'tower', fg: 'ember', dt: 'amber' };
+          if (wallAt(dc, dr)) return { bg: 'snowBg', g: 'brick', fg: 'ember' };
+          if (doorAt(dc, dr)) return { bg: 'snowBg', g: 'burrow', fg: 'loam', dt: 'amber' };
+          if (n > 0.6) return { bg: 'snowBg', g: 'bare', fg: 'loam' };
           return { bg: 'snowBg', g: q < 0.3 ? 'dot' : null, fg: 'snowC' };
         },
         anim(at, { amb }) {
@@ -306,54 +308,54 @@
     },
 
     fantasy: {
-      rim: ['b', 'W', 'C'],
+      rim: ['cobalt', 'gold', 'foam'],
       prime: {
         tile(dc, dr, q, n) {
-          if (!dc && dr === -1) return { bg: 'vale', g: 'castle', fg: 'marble', dt: 'b' };
-          if (Math.abs(dc) === 1 && dr === -1) return { bg: 'vale', g: 'tower', fg: 'marble', dt: 'O' };
-          if (!dc && dr === -2) return { bg: 'vale', g: 'flag', fg: 'marble', dt: 'b' };
-          if (dc === 4 && dr === 1) return { bg: 'vale', g: 'tower', fg: 'b', dt: 'O' };
-          if (roadAt(dc, dr)) return { bg: 'vale', g: 'dot', fg: 'W' };
-          if (inside(dc, dr, -4, 1, 1.6, 0.8)) return { bg: 'lakeBg', g: q < 0.5 ? 'approx' : 'tilde', fg: 'B' };
-          if (dr <= -3 && n > 0.42) return { bg: 'vale', g: 'mountain', fg: 'stone', dt: 'Y' };
-          if (n > 0.55) return { bg: 'vale', g: 'fir', fg: q < 0.5 ? 'G' : 'C', dt: 'w' };
-          return { bg: 'vale', g: q < 0.3 ? 'grass' : q < 0.4 ? 'flower' : null, fg: q < 0.3 ? 'g' : 'M', dt: 'W' };
+          if (!dc && dr === -1) return { bg: 'vale', g: 'castle', fg: 'marble', dt: 'cobalt' };
+          if (Math.abs(dc) === 1 && dr === -1) return { bg: 'vale', g: 'tower', fg: 'marble', dt: 'amber' };
+          if (!dc && dr === -2) return { bg: 'vale', g: 'flag', fg: 'marble', dt: 'cobalt' };
+          if (dc === 4 && dr === 1) return { bg: 'vale', g: 'tower', fg: 'cobalt', dt: 'amber' };
+          if (roadAt(dc, dr)) return { bg: 'vale', g: 'dot', fg: 'gold' };
+          if (inside(dc, dr, -4, 1, 1.6, 0.8)) return { bg: 'lakeBg', g: q < 0.5 ? 'approx' : 'tilde', fg: 'azure' };
+          if (dr <= -3 && n > 0.42) return { bg: 'vale', g: 'mountain', fg: 'stone', dt: 'bone' };
+          if (n > 0.55) return { bg: 'vale', g: 'fir', fg: q < 0.5 ? 'fern' : 'foam', dt: 'loam' };
+          return { bg: 'vale', g: q < 0.3 ? 'grass' : q < 0.4 ? 'flower' : null, fg: q < 0.3 ? 'pine' : 'orchid', dt: 'gold' };
         },
         anim(at, { amb }) {
-          at(0, -2, { bg: 'vale', g: 'flag', fg: 'marble', dt: amb % 2 ? 'b' : 'W', flip: amb % 4 < 2 });
+          at(0, -2, { bg: 'vale', g: 'flag', fg: 'marble', dt: amb % 2 ? 'cobalt' : 'gold', flip: amb % 4 < 2 });
           for (let i = 0; i < 4; i++) {
             const dc = Math.floor(rnd('magic', i, flick(amb, 2)) * 13) - 6, dr = Math.floor(rnd('magicr', i, flick(amb, 2)) * 7) - 2;
-            if (field(dc + 300, dr) > 0.55) at(dc, dr, { g: 'star', fg: i % 2 ? 'M' : 'C', alpha: 0.9 });
+            if (field(dc + 300, dr) > 0.55) at(dc, dr, { g: 'star', fg: i % 2 ? 'orchid' : 'foam', alpha: 0.9 });
           }
           const span = ROAD.length - 1, k = Math.floor(amb / 3) % (span * 2);
           const [x, y] = ROAD[k < span ? span - k : k - span];
-          at(x, y, { bg: 'vale', g: 'walker', fg: 'marble', dt: 'R' });
+          at(x, y, { bg: 'vale', g: 'walker', fg: 'marble', dt: 'ember' });
         },
       },
       echo: {
         tile(dc, dr, q, n) {
-          if (!dc && dr === -1) return { bg: 'blight', g: 'castle', fg: 'gloom', dt: 'R' };
-          if (Math.abs(dc) === 1 && dr === -1) return { bg: 'blight', g: 'tower', fg: 'gloom', dt: 'R' };
-          if (dc === 4 && dr === 1) return { bg: 'blight', g: 'tower', fg: 'gloom', dt: 'R' };
-          if (roadAt(dc, dr)) return { bg: 'blight', g: 'dot', fg: 'r' };
-          if (inside(dc, dr, -4, 1, 1.6, 0.8)) return { bg: 'lavaBg', g: 'tilde', fg: 'R' };
-          if (dr <= -3 && n > 0.42) return { bg: 'blight', g: 'mountain', fg: 'gloom', dt: 'R' };
-          if (n > 0.55) return { bg: 'blight', g: 'bare', fg: 'w' };
+          if (!dc && dr === -1) return { bg: 'blight', g: 'castle', fg: 'gloom', dt: 'ember' };
+          if (Math.abs(dc) === 1 && dr === -1) return { bg: 'blight', g: 'tower', fg: 'gloom', dt: 'ember' };
+          if (dc === 4 && dr === 1) return { bg: 'blight', g: 'tower', fg: 'gloom', dt: 'ember' };
+          if (roadAt(dc, dr)) return { bg: 'blight', g: 'dot', fg: 'rust' };
+          if (inside(dc, dr, -4, 1, 1.6, 0.8)) return { bg: 'lavaBg', g: 'tilde', fg: 'ember' };
+          if (dr <= -3 && n > 0.42) return { bg: 'blight', g: 'mountain', fg: 'gloom', dt: 'ember' };
+          if (n > 0.55) return { bg: 'blight', g: 'bare', fg: 'loam' };
           return { bg: 'blight', g: q < 0.25 ? 'shade1' : null, fg: 'gloom' };
         },
         anim(at, { amb }) {
-          at(4, 1, { bg: 'R', alpha: 0.2 + 0.25 * (0.5 + 0.5 * wave(amb / 24, 1)) });
-          at(4, 1, { g: 'tower', fg: 'gloom', dt: 'R' });
+          at(4, 1, { bg: 'ember', alpha: 0.2 + 0.25 * (0.5 + 0.5 * wave(amb / 24, 1)) });
+          at(4, 1, { g: 'tower', fg: 'gloom', dt: 'ember' });
           for (let i = 0; i < 4; i++) {
             const k = (amb + i * 4) % 16;
-            at(-3 + i * 2, 2 - Math.floor(k / 3), { g: 'dot', fg: 'o', alpha: 1 - k / 16 });
+            at(-3 + i * 2, 2 - Math.floor(k / 3), { g: 'dot', fg: 'blaze', alpha: 1 - k / 16 });
           }
         },
       },
     },
 
     alien: {
-      rim: ['M', 'C', 'm'],
+      rim: ['orchid', 'foam', 'plum'],
       prime: {
         tile(dc, dr, q) {
           if (!dr && Math.abs(dc - 1) <= 5) return { bg: inside(dc, dr, 1, 0, 3.9, 2.5) ? 'planet' : 'space', g: connector(['E', 'W'], 2), fg: 'ringC' };
@@ -362,7 +364,7 @@
         },
         anim(at, { amb }) {
           const a = amb * 0.1, x = Math.round(1 + Math.cos(a) * 6), y = Math.round(Math.sin(a) * 3.4);
-          if (!(Math.sin(a) < 0 && inside(x, y, 1, 0, 4.1, 2.7))) at(x, y, { bg: 'space', g: 'moonlet', fg: 'y' });
+          if (!(Math.sin(a) < 0 && inside(x, y, 1, 0, 4.1, 2.7))) at(x, y, { bg: 'space', g: 'moonlet', fg: 'flint' });
           const k = amb % 60;
           if (k < 32) at(Math.round(k * 0.5) - 8, -3, { bg: 'space', g: 'ufo', fg: 'neon1', dt: 'neon2' });
           const s = amb % 25;
@@ -377,7 +379,7 @@
         },
         anim(at, { amb }) {
           at(-3, -4, { bg: 'space', g: 'moonlet', fg: 'neon2' });
-          at(2, -3, { bg: 'space', g: 'moonlet', fg: 'y' });
+          at(2, -3, { bg: 'space', g: 'moonlet', fg: 'flint' });
           const bob = amb % 6 < 3 ? 0 : 1;
           at(4, -3 + bob, { bg: 'space', g: 'ufo', fg: 'neon1', dt: 'neon2' });
           for (let r = -1 + bob; r <= 1; r++) at(4, r, { g: 'vdash', fg: 'neon1', alpha: (r + amb) % 2 ? 0.5 : 0.9 });
@@ -386,56 +388,56 @@
     },
 
     sky: {
-      rim: ['C', 'Y', 'B'],
+      rim: ['foam', 'bone', 'azure'],
       prime: {
         tile(dc, dr, q, n) {
           const f = floatAt(dc, dr);
-          if (f) return dr < f[1] || (dr === f[1] && f[3] < 0.8) ? { bg: 'grassBg', g: q < 0.5 ? 'club' : 'grass', fg: 'G', dt: 'w' } : { bg: 'dirt', g: 'shade2', fg: 'w' };
+          if (f) return dr < f[1] || (dr === f[1] && f[3] < 0.8) ? { bg: 'grassBg', g: q < 0.5 ? 'club' : 'grass', fg: 'fern', dt: 'loam' } : { bg: 'dirt', g: 'shade2', fg: 'loam' };
           if (n > 0.62) return { bg: 'sky', g: 'cloud', fg: 'cloudC' };
           return { bg: 'sky' };
         },
         anim(at, { amb }) {
           FLOATS.forEach(([x, y, , ry], i) => {
-            for (let k = 1; k <= 3; k++) at(x, y + Math.ceil(ry) + k - 1, { g: (amb + k) % 2 ? 'vdash' : 'dot', fg: 'C', alpha: 1 - k * 0.2 });
+            for (let k = 1; k <= 3; k++) at(x, y + Math.ceil(ry) + k - 1, { g: (amb + k) % 2 ? 'vdash' : 'dot', fg: 'foam', alpha: 1 - k * 0.2 });
           });
-          at(Math.round(((amb * 0.3) % 18) - 9), 3, { bg: 'sky', g: 'blimp', fg: 'O', dt: 'w' });
+          at(Math.round(((amb * 0.3) % 18) - 9), 3, { bg: 'sky', g: 'blimp', fg: 'amber', dt: 'loam' });
         },
       },
       echo: {
         tile(dc, dr, q) {
-          if (floatAt(dc, dr)) return { bg: 'night', g: 'shade2', fg: 'K' };
+          if (floatAt(dc, dr)) return { bg: 'night', g: 'shade2', fg: 'deep' };
           return { bg: 'night', g: q < 0.1 ? 'dot' : null, fg: 'starC' };
         },
         anim(at, { amb }) {
           for (let dc = -8; dc <= 8; dc++) for (const dr of [-4, -3]) {
-            if (rnd('aur', dc, dr) < 0.75) at(dc, dr, { g: 'tilde', fg: ['G', 'C', 'M'][(dc + dr + Math.floor(amb / 2) + 30) % 3], alpha: 0.85 });
+            if (rnd('aur', dc, dr) < 0.75) at(dc, dr, { g: 'tilde', fg: ['fern', 'foam', 'orchid'][(dc + dr + Math.floor(amb / 2) + 30) % 3], alpha: 0.85 });
           }
-          FLOATS.forEach(([x, y], i) => at(x, y, { g: 'dot', fg: rnd('lan', i, flick(amb, 3)) < 0.8 ? 'O' : 'W' }));
+          FLOATS.forEach(([x, y], i) => at(x, y, { g: 'dot', fg: rnd('lan', i, flick(amb, 3)) < 0.8 ? 'amber' : 'gold' }));
         },
       },
     },
 
     clock: {
-      rim: ['O', 'w', 'W'],
+      rim: ['amber', 'loam', 'gold'],
       prime: {
         tile(dc, dr, q) {
-          if (gearAt(dc, dr) >= 0) return { bg: 'brassBg', g: 'gearA', fg: 'O' };
-          if (PIPES.has(key(dc, dr))) return { bg: 'brassBg', g: connector(PIPES.get(key(dc, dr)), 2), fg: 'w' };
+          if (gearAt(dc, dr) >= 0) return { bg: 'brassBg', g: 'gearA', fg: 'amber' };
+          if (PIPES.has(key(dc, dr))) return { bg: 'brassBg', g: connector(PIPES.get(key(dc, dr)), 2), fg: 'loam' };
           return { bg: 'brassBg', g: q < 0.25 ? 'shade1' : null, fg: 'brassD' };
         },
         anim(at, { amb }) {
-          GEARS.forEach(([x, y], i) => at(x, y, { bg: 'brassBg', g: (amb + i) % 2 ? 'gearA' : 'gearB', fg: i % 2 ? 'O' : 'W' }));
+          GEARS.forEach(([x, y], i) => at(x, y, { bg: 'brassBg', g: (amb + i) % 2 ? 'gearA' : 'gearB', fg: i % 2 ? 'amber' : 'gold' }));
           for (let i = 0; i < 2; i++) {
             const k = (amb + i * 6) % 12, [x, y] = GEARS[i * 3 + 1];
-            if (k < 6) at(x, y - 1 - Math.floor(k / 3), { g: 'shade1', fg: 'y', alpha: 1 - k / 6 });
+            if (k < 6) at(x, y - 1 - Math.floor(k / 3), { g: 'shade1', fg: 'flint', alpha: 1 - k / 6 });
           }
         },
       },
       echo: {
         tile(dc, dr, q) {
-          if (gearAt(dc, dr) >= 0) return { bg: 'brassBg', g: 'gearA', fg: 'r' };
-          if (PIPES.has(key(dc, dr))) return { bg: 'brassBg', g: connector(PIPES.get(key(dc, dr)), 2), fg: 'r' };
-          return { bg: 'brassBg', g: q < 0.3 ? 'grass' : q < 0.38 ? 'club' : q < 0.45 ? 'flower' : null, fg: q < 0.38 ? 'G' : 'M', dt: 'W' };
+          if (gearAt(dc, dr) >= 0) return { bg: 'brassBg', g: 'gearA', fg: 'rust' };
+          if (PIPES.has(key(dc, dr))) return { bg: 'brassBg', g: connector(PIPES.get(key(dc, dr)), 2), fg: 'rust' };
+          return { bg: 'brassBg', g: q < 0.3 ? 'grass' : q < 0.38 ? 'club' : q < 0.45 ? 'flower' : null, fg: q < 0.38 ? 'fern' : 'orchid', dt: 'gold' };
         },
       },
     },
@@ -464,7 +466,7 @@
   for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
     const [x, y] = centre(c, r);
     const s = ((x - W / 2) / (W / 2)) ** 4 + ((y - H / 2) / (H / 2)) ** 4 + (edgeNoise(x, y) - 0.5) * 0.4;
-    if (s < 1 && rnd('star', c, r) < 0.06 * (1 - s)) STARS.push({ c, r, fg: ['K', 'veil', 'C', 'K'][Math.floor(rnd('sc', c, r) * 4)], phase: Math.floor(rnd('sp', c, r) * 30) });
+    if (s < 1 && rnd('star', c, r) < 0.06 * (1 - s)) STARS.push({ c, r, fg: ['deep', 'veil', 'foam', 'deep'][Math.floor(rnd('sc', c, r) * 4)], phase: Math.floor(rnd('sp', c, r) * 30) });
   }
 
   // ---------- What the reader has done ----------

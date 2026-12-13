@@ -6,14 +6,14 @@
 // Entity it has a Relationship with. A click makes it act:
 //   the Place     erupts, and the lava cools
 //   the God       blesses the People with flowers, or smites the ground
-//   the People    branch: a band walks off, settles, and turns a new colour
+//   the People    branch: a band walks off, settles, and turns a new color
 //   the Actor     goes on a Journey into a cave and comes back with treasure
 //   the Nation    raises its towers and banners, with fireworks
 // Decorative only.
 
 (function () {
   const { TAU, clamp } = SceneKit;
-  const { rnd, noise, connector, dirTo, QUD } = GlyphKit;
+  const { rnd, noise, connector, dirTo, INKS } = GlyphKit;
 
   const W = 1152, H = 360, FPS = 24, FRAMES = FPS * 12, TICK = 4;
   const COLS = 72, ROWS = 15, GROUND = 11;
@@ -22,12 +22,14 @@
 
   const PALETTES = {
     dark: {
-      ...QUD.dark,
+      ...INKS.dark,
+      deep: '#334660',
       grove: '#11251a', grove2: '#0d1d15', lava: '#3a1508', scorch: '#160e0e',
       stone: '#9aa3b5', marble: '#e6e2f2', prom: '#86a6e0', bolt: '#ffffff', dim: 0.6,
     },
     light: {
-      ...QUD.light,
+      ...INKS.light,
+      deep: '#ccd9e8',
       grove: '#e2ead2', grove2: '#d6e2c3', lava: '#f2c9b4', scorch: '#d8c8c0',
       stone: '#5a6274', marble: '#5f5a78', prom: '#3d5f9a', bolt: '#3b3fb8', dim: 0.6,
     },
@@ -36,10 +38,10 @@
   // ---------- The five ----------
 
   const ENTITIES = [
-    { id: 'place', color: 'C', box: [2, 3, 14, 13], anchor: [8, 6] },
-    { id: 'god', color: 'W', box: [19, 1, 25, 5], anchor: [22, 3] },
-    { id: 'people', color: 'G', box: [29, 8, 41, 13], anchor: [35, 9] },
-    { id: 'actor', color: 'R', box: [45, 8, 52, 12], anchor: [49, 10] },
+    { id: 'place', color: 'foam', box: [2, 3, 14, 13], anchor: [8, 6] },
+    { id: 'god', color: 'gold', box: [19, 1, 25, 5], anchor: [22, 3] },
+    { id: 'people', color: 'fern', box: [29, 8, 41, 13], anchor: [35, 9] },
+    { id: 'actor', color: 'ember', box: [45, 8, 52, 12], anchor: [49, 10] },
     { id: 'nation', color: 'prom', box: [56, 6, 70, 12], anchor: [63, 8] },
   ];
   const byId = Object.fromEntries(ENTITIES.map((e) => [e.id, e]));
@@ -53,7 +55,7 @@
   const LAKE = [[12, 3, 13], [13, 4, 12]];
   const CAVE = [54, GROUND];
   const HUTS = [[30, 10], [32, 10], [35, 10], [37, 10], [40, 10], [33, 9], [38, 9]];
-  const FOLK = [[31, 'Y'], [34, 'G'], [36, 'Y'], [39, 'w'], [41, 'G']];
+  const FOLK = [[31, 'bone'], [34, 'fern'], [36, 'bone'], [39, 'loam'], [41, 'fern']];
   const CLOUDS = [[4, 1], [28, 3], [46, 2], [66, 1]];
 
   // ---------- State ----------
@@ -108,54 +110,54 @@
   function drawWorld(ctx, P, step) {
     for (const [c0, r] of CLOUDS) {
       const c = ((c0 + Math.floor(step / 12)) % (COLS + 6)) - 3;
-      for (const dc of [0, 1, 2]) put(ctx, P, c + dc, r, { g: 'cloud', fg: 'y', alpha: 0.35 });
+      for (const dc of [0, 1, 2]) put(ctx, P, c + dc, r, { g: 'cloud', fg: 'flint', alpha: 0.35 });
     }
     for (let r = GROUND; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
       if (!groundAt(c, r)) continue;
       const q = rnd('g', c, r);
-      put(ctx, P, c, r, { bg: q < 0.5 ? 'grove' : 'grove2', g: q < 0.2 ? 'grass' : q < 0.25 ? 'dot' : null, fg: q < 0.2 ? 'g' : 'w' });
+      put(ctx, P, c, r, { bg: q < 0.5 ? 'grove' : 'grove2', g: q < 0.2 ? 'grass' : q < 0.25 ? 'dot' : null, fg: q < 0.2 ? 'pine' : 'loam' });
     }
     // A road that ties them all together.
-    for (let c = 14; c <= 56; c++) put(ctx, P, c, GROUND + 1, { bg: 'grove', g: 'dot', fg: 'w' });
+    for (let c = 14; c <= 56; c++) put(ctx, P, c, GROUND + 1, { bg: 'grove', g: 'dot', fg: 'loam' });
     // The Place: a massif over a lake, with pines on its slopes.
-    put(ctx, P, ...PEAK, { g: 'mountain', fg: 'stone', dt: 'Y' });
+    put(ctx, P, ...PEAK, { g: 'mountain', fg: 'stone', dt: 'bone' });
     for (const [r, c0, c1] of MASSIF) for (let c = c0; c <= c1; c++) {
       const q = rnd('m', c, r);
-      put(ctx, P, c, r, r === 8 && (c === c0 || c === c1) ? { g: 'hill', fg: 'stone' } : { g: 'mountain', fg: 'stone', dt: r <= 6 ? 'Y' : 'stone' });
-      if (r === 8 && q < 0.3) put(ctx, P, c, r + 1, { g: 'fir', fg: 'G', dt: 'w' });
+      put(ctx, P, c, r, r === 8 && (c === c0 || c === c1) ? { g: 'hill', fg: 'stone' } : { g: 'mountain', fg: 'stone', dt: r <= 6 ? 'bone' : 'stone' });
+      if (r === 8 && q < 0.3) put(ctx, P, c, r + 1, { g: 'fir', fg: 'fern', dt: 'loam' });
     }
-    for (let c = 3; c <= 13; c++) put(ctx, P, c, 9, { g: rnd('p', c) < 0.6 ? 'fir' : 'hill', fg: rnd('p', c) < 0.6 ? 'G' : 'g', dt: 'w' });
-    for (let c = 2; c <= 14; c++) put(ctx, P, c, 10, { g: rnd('h', c) < 0.5 ? 'club' : 'grass', fg: 'G', dt: 'w' });
-    for (const [r, c0, c1] of LAKE) for (let c = c0; c <= c1; c++) put(ctx, P, c, r, { bg: 'grove', g: (c + r + Math.floor(step / 3)) % 3 ? 'approx' : 'tilde', fg: 'B' });
+    for (let c = 3; c <= 13; c++) put(ctx, P, c, 9, { g: rnd('p', c) < 0.6 ? 'fir' : 'hill', fg: rnd('p', c) < 0.6 ? 'fern' : 'pine', dt: 'loam' });
+    for (let c = 2; c <= 14; c++) put(ctx, P, c, 10, { g: rnd('h', c) < 0.5 ? 'club' : 'grass', fg: 'fern', dt: 'loam' });
+    for (const [r, c0, c1] of LAKE) for (let c = c0; c <= c1; c++) put(ctx, P, c, r, { bg: 'grove', g: (c + r + Math.floor(step / 3)) % 3 ? 'approx' : 'tilde', fg: 'azure' });
     // The God, in glory over a shrine.
     const glow = 0.5 + 0.5 * Math.sin(step / 3);
     // Rays that twinkle round the god, alternating.
     [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]].forEach(([dc, dr], i) => {
-      if ((i + step) % 2 === 0) put(ctx, P, 22 + dc, 3 + dr, { g: i % 4 ? 'dot' : 'star', fg: 'W', alpha: 0.5 + 0.4 * glow });
+      if ((i + step) % 2 === 0) put(ctx, P, 22 + dc, 3 + dr, { g: i % 4 ? 'dot' : 'star', fg: 'gold', alpha: 0.5 + 0.4 * glow });
     });
-    put(ctx, P, 22, 3, { bg: 'O', alpha: 0.3 + 0.2 * glow });
-    put(ctx, P, 22, 3, { g: 'god', fg: 'W', dt: 'O' });
-    put(ctx, P, 22, 10, { g: 'pyramid', fg: 'marble', dt: 'W' });
-    put(ctx, P, 22, 9, { g: 'flame', fg: 'o', dt: 'W' });
+    put(ctx, P, 22, 3, { bg: 'amber', alpha: 0.3 + 0.2 * glow });
+    put(ctx, P, 22, 3, { g: 'god', fg: 'gold', dt: 'amber' });
+    put(ctx, P, 22, 10, { g: 'pyramid', fg: 'marble', dt: 'gold' });
+    put(ctx, P, 22, 9, { g: 'flame', fg: 'blaze', dt: 'gold' });
     // The People: a village with its fields.
-    for (const [c, r] of HUTS) put(ctx, P, c, r, { g: 'hut', fg: r === 9 ? 'w' : 'R', dt: 'w' });
-    for (let c = 29; c <= 41; c++) put(ctx, P, c, GROUND + 2, { bg: 'grove', g: rnd('f', c) < 0.75 ? 'grass' : null, fg: 'W' });
-    FOLK.forEach(([c, fg], i) => put(ctx, P, c + ((step + i * 3) % 8 < 2 ? (i % 2 ? 1 : -1) : 0), GROUND, { bg: 'grove', g: 'walker', fg, dt: 'w' }));
+    for (const [c, r] of HUTS) put(ctx, P, c, r, { g: 'hut', fg: r === 9 ? 'loam' : 'ember', dt: 'loam' });
+    for (let c = 29; c <= 41; c++) put(ctx, P, c, GROUND + 2, { bg: 'grove', g: rnd('f', c) < 0.75 ? 'grass' : null, fg: 'gold' });
+    FOLK.forEach(([c, fg], i) => put(ctx, P, c + ((step + i * 3) % 8 < 2 ? (i % 2 ? 1 : -1) : 0), GROUND, { bg: 'grove', g: 'walker', fg, dt: 'loam' }));
     // The Actor: a hero's camp, and the cave of their Journey.
-    put(ctx, P, 47, 10, { g: 'tent', fg: 'R', dt: 'R' });
-    put(ctx, P, 50, 10, { g: 'flag', fg: 'w', dt: 'R' });
-    put(ctx, P, 48, GROUND, { bg: 'grove', g: 'flame', fg: step % 2 ? 'o' : 'R', dt: 'W' });
+    put(ctx, P, 47, 10, { g: 'tent', fg: 'ember', dt: 'ember' });
+    put(ctx, P, 50, 10, { g: 'flag', fg: 'loam', dt: 'ember' });
+    put(ctx, P, 48, GROUND, { bg: 'grove', g: 'flame', fg: step % 2 ? 'blaze' : 'ember', dt: 'gold' });
     for (const c of [53, 55]) put(ctx, P, c, 10, { g: 'hill', fg: 'stone' });
     put(ctx, P, 54, 10, { g: 'mountain', fg: 'stone', dt: 'stone' });
-    put(ctx, P, ...CAVE, { bg: 'grove', g: 'burrow', fg: 'stone', dt: 'K' });
+    put(ctx, P, ...CAVE, { bg: 'grove', g: 'burrow', fg: 'stone', dt: 'deep' });
     // The Nation: a walled city round a keep.
     for (let c = 57; c <= 70; c++) put(ctx, P, c, GROUND, { bg: 'grove', g: c === 63 ? 'dot' : 'brick', fg: 'stone' });
-    for (const c of [57, 70]) { put(ctx, P, c, 10, { g: 'tower', fg: 'stone', dt: 'O' }); put(ctx, P, c, 9, { g: 'tower', fg: 'stone', dt: 'O' }); }
-    for (const c of [59, 60, 61, 65, 66, 68]) put(ctx, P, c, 10, { g: 'hut', fg: c % 2 ? 'R' : 'w', dt: 'w' });
-    put(ctx, P, 63, 10, { g: 'tower', fg: 'marble', dt: 'O' });
-    put(ctx, P, 63, 9, { g: 'tower', fg: 'marble', dt: 'O' });
+    for (const c of [57, 70]) { put(ctx, P, c, 10, { g: 'tower', fg: 'stone', dt: 'amber' }); put(ctx, P, c, 9, { g: 'tower', fg: 'stone', dt: 'amber' }); }
+    for (const c of [59, 60, 61, 65, 66, 68]) put(ctx, P, c, 10, { g: 'hut', fg: c % 2 ? 'ember' : 'loam', dt: 'loam' });
+    put(ctx, P, 63, 10, { g: 'tower', fg: 'marble', dt: 'amber' });
+    put(ctx, P, 63, 9, { g: 'tower', fg: 'marble', dt: 'amber' });
     put(ctx, P, 63, 8, { g: 'castle', fg: 'marble', dt: 'prom' });
-    put(ctx, P, 63, 7, { g: 'flag', fg: 'w', dt: 'prom' });
+    put(ctx, P, 63, 7, { g: 'flag', fg: 'loam', dt: 'prom' });
   }
 
   function drawHero(ctx, P, step) {
@@ -165,13 +167,13 @@
     if (age >= 0 && age < 5) c = 49 + age;
     else if (age >= 5 && age < 13) {
       hidden = true;
-      put(ctx, P, CAVE[0], CAVE[1] - 1, { g: age % 2 ? 'star' : 'dot', fg: age % 2 ? 'R' : 'W' });
+      put(ctx, P, CAVE[0], CAVE[1] - 1, { g: age % 2 ? 'star' : 'dot', fg: age % 2 ? 'ember' : 'gold' });
     } else if (age >= 13 && age < 18) { c = 53 - (age - 13); prize = true; }
     else if (age >= 18) prize = true;
-    if (!hidden) put(ctx, P, c, GROUND, { bg: 'grove', g: 'walker', fg: 'Y', dt: 'R', flip: age >= 13 && age < 18 });
+    if (!hidden) put(ctx, P, c, GROUND, { bg: 'grove', g: 'walker', fg: 'bone', dt: 'ember', flip: age >= 13 && age < 18 });
     if (prize && !hidden) {
-      put(ctx, P, c, GROUND - 1, { bg: 'O', alpha: 0.25 });
-      put(ctx, P, c, GROUND - 1, { g: step % 2 ? 'star' : 'dot', fg: 'W' });
+      put(ctx, P, c, GROUND - 1, { bg: 'amber', alpha: 0.25 });
+      put(ctx, P, c, GROUND - 1, { g: step % 2 ? 'star' : 'dot', fg: 'gold' });
     }
   }
 
@@ -180,25 +182,25 @@
     if (place) {
       const a = step - place.born;
       const [px, py] = PEAK;
-      if (a < 4) put(ctx, P, px, py, { bg: 'R', alpha: 0.3 });
+      if (a < 4) put(ctx, P, px, py, { bg: 'ember', alpha: 0.3 });
       else if (a < 22) {
-        put(ctx, P, px, py, { bg: 'lava', g: 'volcano', fg: 'r', dt: a % 2 ? 'O' : 'R' });
-        for (let up = 1; up <= Math.min(a - 3, 3); up++) put(ctx, P, px, py - up, { g: up === 3 ? 'shade2' : 'flame', fg: up === 3 ? 'y' : 'R', dt: 'W' });
-        for (let i = 1; i <= Math.min(a - 4, 5); i++) for (const s of [-1, 1]) put(ctx, P, px + s * i, py + i, { bg: 'lava', g: 'tilde', fg: (a + i) % 2 ? 'R' : 'o' });
-        if (a > 10) for (let c = 4; c <= 12; c++) put(ctx, P, c, GROUND, { g: 'shade1', fg: 'Y', alpha: 0.6 });
+        put(ctx, P, px, py, { bg: 'lava', g: 'volcano', fg: 'rust', dt: a % 2 ? 'amber' : 'ember' });
+        for (let up = 1; up <= Math.min(a - 3, 3); up++) put(ctx, P, px, py - up, { g: up === 3 ? 'shade2' : 'flame', fg: up === 3 ? 'flint' : 'ember', dt: 'gold' });
+        for (let i = 1; i <= Math.min(a - 4, 5); i++) for (const s of [-1, 1]) put(ctx, P, px + s * i, py + i, { bg: 'lava', g: 'tilde', fg: (a + i) % 2 ? 'ember' : 'blaze' });
+        if (a > 10) for (let c = 4; c <= 12; c++) put(ctx, P, c, GROUND, { g: 'shade1', fg: 'bone', alpha: 0.6 });
       } else {
         const k = 1 - (a - 22) / 22;
-        for (let i = 1; i <= 5; i++) for (const s of [-1, 1]) put(ctx, P, px + s * i, py + i, { bg: 'lava', g: 'shade1', fg: 'r', alpha: k });
+        for (let i = 1; i <= 5; i++) for (const s of [-1, 1]) put(ctx, P, px + s * i, py + i, { bg: 'lava', g: 'shade1', fg: 'rust', alpha: k });
       }
     }
     const god = state.acts.god;
     if (god) {
       const a = step - god.born;
       if (god.mode === 'bless') {
-        if (a < 6) for (const [c, r] of cellPath([centre(22, 5), centre(35, 8)])) put(ctx, P, c, r, { g: 'vdash', fg: 'W', alpha: 0.9 - a * 0.12 });
+        if (a < 6) for (const [c, r] of cellPath([centre(22, 5), centre(35, 8)])) put(ctx, P, c, r, { g: 'vdash', fg: 'gold', alpha: 0.9 - a * 0.12 });
         const reach = Math.min(a, 6), fade = a > 22 ? 1 - (a - 22) / 8 : 1;
         for (let c = 29; c <= 41; c++) for (const r of [GROUND + 2, GROUND + 3]) {
-          if (Math.abs(c - 35) <= reach && rnd('bloom', c, r) < 0.6) put(ctx, P, c, r, { g: 'flower', fg: ['M', 'W', 'R'][Math.floor(rnd('petal', c, r) * 3)], dt: 'W', alpha: fade });
+          if (Math.abs(c - 35) <= reach && rnd('bloom', c, r) < 0.6) put(ctx, P, c, r, { g: 'flower', fg: ['orchid', 'gold', 'ember'][Math.floor(rnd('petal', c, r) * 3)], dt: 'gold', alpha: fade });
         }
       } else {
         if (a === 0) { ctx.fillStyle = P.bolt; ctx.globalAlpha = 0.12; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
@@ -218,30 +220,30 @@
           god.hitAt = prev;
         }
         if (god.hitAt) for (const [dc, dr] of [[0, 0], [-1, 0], [1, 0], [0, 1]]) {
-          put(ctx, P, god.hitAt[0] + dc, god.hitAt[1] + dr, { bg: 'scorch', g: a < 8 ? 'shade2' : 'shade1', fg: a < 8 ? (step % 2 ? 'R' : 'o') : 'r', alpha: clamp(1 - (a - 14) / 16) });
+          put(ctx, P, god.hitAt[0] + dc, god.hitAt[1] + dr, { bg: 'scorch', g: a < 8 ? 'shade2' : 'shade1', fg: a < 8 ? (step % 2 ? 'ember' : 'blaze') : 'rust', alpha: clamp(1 - (a - 14) / 16) });
         }
       }
     }
     const nation = state.acts.nation;
     if (nation) {
       const a = step - nation.born;
-      if (a >= 2) for (const c of [57, 70]) put(ctx, P, c, 8, { g: 'tower', fg: 'stone', dt: 'O' });
-      if (a >= 4) for (const c of [57, 70]) put(ctx, P, c, 7, { g: 'flag', fg: 'w', dt: 'prom' });
-      if (a >= 5) put(ctx, P, 63, 6, { g: 'flag', fg: 'w', dt: step % 2 ? 'prom' : 'W' });
+      if (a >= 2) for (const c of [57, 70]) put(ctx, P, c, 8, { g: 'tower', fg: 'stone', dt: 'amber' });
+      if (a >= 4) for (const c of [57, 70]) put(ctx, P, c, 7, { g: 'flag', fg: 'loam', dt: 'prom' });
+      if (a >= 5) put(ctx, P, 63, 6, { g: 'flag', fg: 'loam', dt: step % 2 ? 'prom' : 'gold' });
       for (let k = 0; k < 5; k++) {
         const t = a - 6 - k * 3;
         if (t < 0 || t > 6) continue;
-        const cx = 59 + ((k * 4) % 10), cy = 2 + (k % 3), fg = ['prom', 'W', 'M', 'C', 'R'][k];
-        if (t < 2) put(ctx, P, cx, cy + 2 - t, { g: 'dot', fg: 'W' });
+        const cx = 59 + ((k * 4) % 10), cy = 2 + (k % 3), fg = ['prom', 'gold', 'orchid', 'foam', 'ember'][k];
+        if (t < 2) put(ctx, P, cx, cy + 2 - t, { g: 'dot', fg: 'gold' });
         else for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, 1], [1, -1], [-1, 1]]) put(ctx, P, cx + dc * (t > 3 ? 2 : 1), cy + dr, { g: t < 4 ? 'star' : 'dot', fg, alpha: 1 - (t - 2) / 5 });
       }
     }
     // Bands of the People who left, and the homes they made.
     for (const b of state.branches) {
-      if (b.settled) put(ctx, P, b.to, GROUND - 1, { g: 'tent', fg: 'm', dt: 'M' });
+      if (b.settled) put(ctx, P, b.to, GROUND - 1, { g: 'tent', fg: 'plum', dt: 'orchid' });
       const spots = b.settled ? [b.to - 1, b.to + 1] : [b.at, b.at - b.dir];
       spots.forEach((c, i) => put(ctx, P, c, GROUND, {
-        bg: 'grove', g: 'walker', fg: b.settled ? (i ? 'M' : 'm') : (i ? 'Y' : 'G'), dt: b.settled ? 'm' : 'w', flip: !b.settled && b.dir < 0,
+        bg: 'grove', g: 'walker', fg: b.settled ? (i ? 'orchid' : 'plum') : (i ? 'bone' : 'fern'), dt: b.settled ? 'plum' : 'loam', flip: !b.settled && b.dir < 0,
       }));
     }
   }

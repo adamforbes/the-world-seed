@@ -15,11 +15,11 @@
   --cannot: #a3998a;
   --bonus-bg: #3f6b4a;
   --bonus-ink: #ffffff;
-  /* Read aloud and tips, in the Qud colours of glyph-kit.js. */
-  --aloud-label: #1c6577;
-  --aloud-ink: #224c54;
-  --tip-label: #2d7a1f;
-  --tip-ink: #2c581f;
+  /* Read aloud and tips: labels in the foam and fern inks of glyph-kit.js. */
+  --aloud-label: #005e66;
+  --aloud-ink: #1c5153;
+  --tip-label: #4f7b02;
+  --tip-ink: #355828;
 
   --era-myth: #b4415a;
   --era-antiquity: #a8741a;
@@ -55,10 +55,10 @@
     --cannot: #6f685d;
     --bonus-bg: #8fbf98;
     --bonus-ink: #1b1a17;
-    --aloud-label: #77bfcf;
-    --aloud-ink: #b1c9c3;
-    --tip-label: #00c420;
-    --tip-ink: #a5dca2;
+    --aloud-label: #8bdcd6;
+    --aloud-ink: #b5dad4;
+    --tip-label: #a0d54c;
+    --tip-ink: #bbdda9;
     --era-myth: #e07a90;
     --era-antiquity: #e0b155;
     --era-ruin: #a7b56f;
@@ -85,10 +85,10 @@
   --cannot: #6f685d;
   --bonus-bg: #8fbf98;
   --bonus-ink: #1b1a17;
-  --aloud-label: #77bfcf;
-  --aloud-ink: #b1c9c3;
-  --tip-label: #00c420;
-  --tip-ink: #a5dca2;
+  --aloud-label: #8bdcd6;
+  --aloud-ink: #b5dad4;
+  --tip-label: #a0d54c;
+  --tip-ink: #bbdda9;
   --era-myth: #e07a90;
   --era-antiquity: #e0b155;
   --era-ruin: #a7b56f;
@@ -115,9 +115,9 @@ body {
 
 a { color: var(--accent); }
 a:hover { text-decoration-thickness: 2px; }
-/* Key words (.term, see Glossary) keep the colour of the text around them,
-   with a dotted underline in the link colour, and take that colour on hover.
-   Links stay links: coloured and underlined. */
+/* Key words (.term, see Glossary) keep the color of the text around them,
+   with a dotted underline in the link color, and take that color on hover.
+   Links stay links: colored and underlined. */
 .term {
   color: inherit;
   text-decoration: underline dotted var(--accent);
@@ -289,7 +289,7 @@ a:hover { text-decoration-thickness: 2px; }
 /* ---------- Persistent nav on narrow screens ---------- */
 
 /* Below 64rem the tree's summary is a bar along the bottom of the screen, like
-   a Qud status line, naming the current section (its h2 └ the heading). It
+   a game's status line, naming the current section (its h2 └ the heading). It
    opens the tree in a panel above it and dims the page behind. */
 
 .toc .now-where, .toc .now-open { display: none; }
@@ -395,7 +395,7 @@ blockquote > :last-child { margin-bottom: 0; }
 
 /* ---------- Read aloud and tips ---------- */
 
-/* Set apart from the rules like lines in a Qud message log: a small label
+/* Set apart from the rules like lines in a game's message log: a small label
    running into a ░ shaded line, over tinted text. Read aloud
    (<blockquote class="read-aloud">) is flavor for the host to read to the
    table. A tip (<aside class="tip">) is advice, not a rule. */
@@ -646,7 +646,7 @@ body.hide-todos .todo { display: none; }
 
 /* Hero art: a looping video per theme in the text column. CSS shows the one
    that matches and site.js plays it. The mask fades the video's outer edge, so
-   a decoder's slightly different paper colour never shows as a box. */
+   a decoder's slightly different paper color never shows as a box. */
 .hero-art { margin: 0 0 1rem; }
 .hero-art :is(video, img, canvas) {
   display: block; width: 100%; height: auto;

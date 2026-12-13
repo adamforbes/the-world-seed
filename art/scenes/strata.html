@@ -12,14 +12,14 @@
 // Home page hero: a cross-section of the world through its four Eras, in the
 // same roguelike tiles as glyph-map. The Era of Promise is the surface, with a
 // great tree under the stars. Beneath it lie the Eras of Ruin, Antiquity and
-// Myth, each a band of earth in its Era colour holding what it left behind.
+// Myth, each a band of earth in its Era color holding what it left behind.
 // The World Seed sits at the bottom. Twice a loop it pulses, and the light
 // climbs its roots through every Era, wakes the relics they touch and comes out
 // in the tree's canopy. Meanwhile a delver with a lantern climbs down a shaft
 // to the bones of something ancient and back up again.
 
 const { TAU, wave, cycle, lerp, clamp, smooth, blob } = SceneKit;
-const { rnd, noise, connector, QUD } = GlyphKit;
+const { rnd, noise, connector, INKS } = GlyphKit;
 
 const W = 1400, H = 788, FPS = 24, SECONDS = 12, FRAMES = FPS * SECONDS;
 const TICK = 4;                   // frames per animation step (6 Hz, like a game turn)
@@ -28,11 +28,11 @@ const PULSES = 2, PULSE_STEPS = STEPS / PULSES;
 const COLS = 86, ROWS = 32, OX = 12, OY = 10;
 const { centre, cellOf, put, cellPath } = GlyphKit.grid({ cols: COLS, rows: ROWS, ox: OX, oy: OY });
 
-// The four Era colours are the site's own (--era-* in style.css). Each has a
+// The four Era colors are the site's own (--era-* in style.css). Each has a
 // dim partner for the earth's texture and two ground tones.
 const PALETTES = {
   dark: {
-    ...QUD.dark,
+    ...INKS.dark,
     myth: '#e07a90', anti: '#e0b155', ruin: '#a7b56f', prom: '#86a6e0',
     mythD: '#7a3f4c', antiD: '#7d6431', ruinD: '#5a6240',
     mBg: '#36161f', mBg2: '#3f1a25', aBg: '#33270e', aBg2: '#3c2e11', rBg: '#23281a', rBg2: '#2a301e',
@@ -40,7 +40,7 @@ const PALETTES = {
     dark: 0.55,
   },
   light: {
-    ...QUD.light,
+    ...INKS.light,
     myth: '#b4415a', anti: '#a8741a', ruin: '#5f6b3a', prom: '#3d5f9a',
     mythD: '#d39aa6', antiD: '#d4b985', ruinD: '#b2b893',
     mBg: '#f4dade', mBg2: '#eecdd3', aBg: '#f3e5c3', aBg2: '#eedcb2', rBg: '#e8e9d6', rBg2: '#e1e3cb',
@@ -102,23 +102,23 @@ const edgeAt = (x, y) => {
 // What each Era left behind: [col, row, glyph, fg, detail].
 const RELICS = [
   [14, 14, 'ruin', 'ruin', 'ruinD'], [15, 14, 'wallb', 'ruin'], [17, 15, 'pebble', 'ruin'],
-  [24, 15, 'skull', 'Y'], [32, 13, 'sword', 'y', 'w'], [52, 15, 'club', 'ruin', 'ruin'],
-  [58, 13, 'wallb', 'ruin'], [74, 14, 'skull', 'Y'], [78, 15, 'sword', 'y', 'w'],
+  [24, 15, 'skull', 'bone'], [32, 13, 'sword', 'flint', 'loam'], [52, 15, 'club', 'ruin', 'ruin'],
+  [58, 13, 'wallb', 'ruin'], [74, 14, 'skull', 'bone'], [78, 15, 'sword', 'flint', 'loam'],
   [12, 19, 'column', 'anti'], [14, 19, 'column', 'anti'], [16, 19, 'colbroke', 'anti'],
-  [30, 20, 'crown', 'anti', 'R'], [35, 21, 'coin', 'anti', 'antiD'], [36, 21, 'coin', 'anti', 'antiD'],
-  [51, 18, 'urn', 'anti', 'r'], [57, 21, 'crystal', 'anti', 'anti'], [73, 20, 'colbroke', 'anti'],
+  [30, 20, 'crown', 'anti', 'ember'], [35, 21, 'coin', 'anti', 'antiD'], [36, 21, 'coin', 'anti', 'antiD'],
+  [51, 18, 'urn', 'anti', 'rust'], [57, 21, 'crystal', 'anti', 'anti'], [73, 20, 'colbroke', 'anti'],
   [75, 19, 'column', 'anti'], [79, 21, 'coin', 'anti', 'antiD'],
-  [21, 26, 'eye', 'myth', 'Y'], [14, 29, 'flame', 'myth', 'O'], [30, 29, 'heart', 'myth'], [76, 29, 'eye', 'myth', 'Y'],
-  [56, 26, 'tail', 'Y'], [57, 26, 'ribs', 'Y'], [58, 26, 'ribs', 'Y'], [59, 26, 'ribs', 'Y'], [60, 26, 'ribs', 'Y'],
-  [61, 26, 'ribs', 'Y'], [62, 26, 'ribs', 'Y'], [63, 26, 'dskull', 'Y'],
+  [21, 26, 'eye', 'myth', 'bone'], [14, 29, 'flame', 'myth', 'amber'], [30, 29, 'heart', 'myth'], [76, 29, 'eye', 'myth', 'bone'],
+  [56, 26, 'tail', 'bone'], [57, 26, 'ribs', 'bone'], [58, 26, 'ribs', 'bone'], [59, 26, 'ribs', 'bone'], [60, 26, 'ribs', 'bone'],
+  [61, 26, 'ribs', 'bone'], [62, 26, 'ribs', 'bone'], [63, 26, 'dskull', 'bone'],
 ];
 
 // The Era of Promise on the surface: [col, row, glyph, fg, detail].
 const SURFACE = [
-  [7, 10, 'fir', 'g', 'w'], [8, 10, 'fir', 'G', 'w'], [10, 10, 'fir', 'g', 'w'], [12, 10, 'hut', 'prom', 'w'],
-  [14, 10, 'hut', 'R', 'w'], [15, 10, 'fir', 'G', 'w'], [17, 10, 'tower', 'prom', 'O'], [19, 10, 'fir', 'g', 'w'],
-  [24, 10, 'hill', 'w'], [25, 10, 'hill', 'w'], [27, 10, 'hill', 'w'], [59, 10, 'hill', 'w'], [60, 10, 'hill', 'w'], [62, 10, 'hill', 'w'],
-  [70, 10, 'spade', 'y', 'w'], [77, 10, 'tent', 'prom', 'prom'], [79, 10, 'tent', 'R', 'R'], [81, 10, 'fir', 'g', 'w'],
+  [7, 10, 'fir', 'pine', 'loam'], [8, 10, 'fir', 'fern', 'loam'], [10, 10, 'fir', 'pine', 'loam'], [12, 10, 'hut', 'prom', 'loam'],
+  [14, 10, 'hut', 'ember', 'loam'], [15, 10, 'fir', 'fern', 'loam'], [17, 10, 'tower', 'prom', 'amber'], [19, 10, 'fir', 'pine', 'loam'],
+  [24, 10, 'hill', 'loam'], [25, 10, 'hill', 'loam'], [27, 10, 'hill', 'loam'], [59, 10, 'hill', 'loam'], [60, 10, 'hill', 'loam'], [62, 10, 'hill', 'loam'],
+  [70, 10, 'spade', 'flint', 'loam'], [77, 10, 'tent', 'prom', 'prom'], [79, 10, 'tent', 'ember', 'ember'], [81, 10, 'fir', 'pine', 'loam'],
 ];
 const CAMPFIRE = [74, 10];
 
@@ -230,9 +230,9 @@ for (let r = 0; r < ROWS; r++) {
         for (const n of network) if (n.kind !== 'root') dist = Math.min(dist, n.dist + Math.hypot(n.c - c, (n.r - r) * 1.5));
         const fruit = rnd('fruit', c, r) < 0.07;
         const g = q < 0.45 ? 'club' : q < 0.7 ? 'leaf' : q < 0.88 ? 'shade2' : 'shade1';
-        leaves.push({ c, r, dist: Math.round(dist), fruit, g, fg: rnd('lt', c, r) < 0.4 ? 'G' : 'g' });
+        leaves.push({ c, r, dist: Math.round(dist), fruit, g, fg: rnd('lt', c, r) < 0.4 ? 'fern' : 'pine' });
       } else if (r < 10 && q < 0.075 * edge) {
-        stars.push({ c, r, fg: ['prom', 'Y', 'C', 'prom', 'y'][Math.floor(rnd('sc', c, r) * 5)], period: 6 + Math.floor(rnd('sp', c, r) * 4) * 6, phase: Math.floor(rnd('sph', c, r) * 72) });
+        stars.push({ c, r, fg: ['prom', 'bone', 'foam', 'prom', 'flint'][Math.floor(rnd('sc', c, r) * 5)], period: 6 + Math.floor(rnd('sp', c, r) * 4) * 6, phase: Math.floor(rnd('sph', c, r) * 72) });
       }
     } else if (r >= GROUND) {
       earth.push({ c, r, x, y, edge, era: eraAt(c, r), q, root: nodes.has(key(c, r)) });
@@ -246,11 +246,11 @@ function earthTile(cell) {
   const { c, r, x, y, edge, era, q, root } = cell;
   if (r === GROUND && root) return { bg: 'sBg' };
   if (r === GROUND) {
-    if (c === SHAFT) return { bg: 'shaft', g: 'stairs', fg: 'w' };
-    if (edge < 0.3) return q < edge * 3 ? { g: 'grass', fg: 'g', alpha: edge * 3 } : null;
-    return { bg: 'sBg', g: q < 0.55 ? 'grass' : q < 0.75 ? 'dot' : null, fg: q < 0.3 ? 'G' : 'g' };
+    if (c === SHAFT) return { bg: 'shaft', g: 'stairs', fg: 'loam' };
+    if (edge < 0.3) return q < edge * 3 ? { g: 'grass', fg: 'pine', alpha: edge * 3 } : null;
+    return { bg: 'sBg', g: q < 0.55 ? 'grass' : q < 0.75 ? 'dot' : null, fg: q < 0.3 ? 'fern' : 'pine' };
   }
-  if (c === SHAFT && r <= SHAFT_BOTTOM) return { bg: 'shaft', g: 'ladder', fg: 'w' };
+  if (c === SHAFT && r <= SHAFT_BOTTOM) return { bg: 'shaft', g: 'ladder', fg: 'loam' };
   const E = ERA[era];
   if (edge < 0.35) return q < edge * 2.6 ? { g: q < 0.4 ? 'shade1' : 'dot', fg: E.dim, alpha: edge * 2.6 } : null;
   const bg = tone(x, y) > 0.55 ? E.bg + '2' : E.bg;
@@ -279,9 +279,9 @@ function staticLayer(theme) {
       const tile = earthTile(cell);
       if (tile) put(ctx, P, cell.c, cell.r, tile);
     }
-    for (const n of network) put(ctx, P, n.c, n.r, { g: glyphOf(n), fg: 'w', dt: 'bark' });
+    for (const n of network) put(ctx, P, n.c, n.r, { g: glyphOf(n), fg: 'loam', dt: 'bark' });
     for (const [c, r, g, fg, dt] of SURFACE) put(ctx, P, c, r, { g, fg, dt: dt || fg });
-    put(ctx, P, 72, 1, { g: 'moon', fg: 'Y' });
+    put(ctx, P, 72, 1, { g: 'moon', fg: 'bone' });
     layers.set(theme, canvas);
   }
   return layers.get(theme);
@@ -299,10 +299,10 @@ function drawCanopy(ctx, P, step) {
   for (const l of leaves) {
     // A breath of wind: now and then a leaf turns over.
     const turned = rnd('wind', l.c, l.r, step) < 0.04;
-    put(ctx, P, l.c, l.r, { g: turned ? 'leaf' : l.g, fg: turned ? 'G' : l.fg });
+    put(ctx, P, l.c, l.r, { g: turned ? 'leaf' : l.g, fg: turned ? 'fern' : l.fg });
     const lit = pulseLight(step, l.dist);
-    if (l.fruit) put(ctx, P, l.c, l.r, { g: lit > 0.45 ? 'star' : 'dot', fg: lit > 0.45 ? 'O' : 'W' });
-    else if (lit > 0.2) put(ctx, P, l.c, l.r, { g: l.g, fg: 'W', alpha: lit * 0.8 });
+    if (l.fruit) put(ctx, P, l.c, l.r, { g: lit > 0.45 ? 'star' : 'dot', fg: lit > 0.45 ? 'amber' : 'gold' });
+    else if (lit > 0.2) put(ctx, P, l.c, l.r, { g: l.g, fg: 'gold', alpha: lit * 0.8 });
   }
 }
 
@@ -352,7 +352,7 @@ function drawUnderground(ctx, P, step) {
   for (const n of network) {
     if (n.r <= GROUND) continue;
     const lit = pulseLight(step, n.dist);
-    if (lit > 0.1) put(ctx, P, n.c, n.r, { g: glyphOf(n), fg: 'O', alpha: lit });
+    if (lit > 0.1) put(ctx, P, n.c, n.r, { g: glyphOf(n), fg: 'amber', alpha: lit });
   }
   // Sparks of old magic in the Era of Myth.
   for (let k = 0; k < 7; k++) {
@@ -367,36 +367,36 @@ function drawSeed(ctx, P, step) {
   const [c, r] = SEED;
   const glow = pulseLight(step, 0);
   for (let dr = -1; dr <= 1; dr++) for (let dc = -2; dc <= 2; dc++) {
-    if (dr || dc) put(ctx, P, c + dc, r + dr, { bg: 'O', alpha: (0.08 + 0.2 * glow) / (Math.abs(dc) + Math.abs(dr)) });
+    if (dr || dc) put(ctx, P, c + dc, r + dr, { bg: 'amber', alpha: (0.08 + 0.2 * glow) / (Math.abs(dc) + Math.abs(dr)) });
   }
-  put(ctx, P, c, r, { bg: 'O', alpha: 0.3 + 0.4 * glow });
-  put(ctx, P, c, r, { g: 'seed', fg: 'G', dt: glow > 0.5 ? 'W' : 'O' });
+  put(ctx, P, c, r, { bg: 'amber', alpha: 0.3 + 0.4 * glow });
+  put(ctx, P, c, r, { g: 'seed', fg: 'fern', dt: glow > 0.5 ? 'gold' : 'amber' });
 }
 
 function drawTrunkPulse(ctx, P, step) {
   for (const n of network) {
     if (n.r > GROUND) continue;
     const lit = pulseLight(step, n.dist);
-    if (lit > 0.1) put(ctx, P, n.c, n.r, { g: glyphOf(n), fg: 'O', dt: 'W', alpha: lit });
+    if (lit > 0.1) put(ctx, P, n.c, n.r, { g: glyphOf(n), fg: 'amber', dt: 'gold', alpha: lit });
   }
 }
 
 function drawCamp(ctx, P, step) {
   const [c, r] = CAMPFIRE;
   const f = rnd('fire', step);
-  put(ctx, P, c, r, { bg: 'O', alpha: 0.12 + 0.08 * f });
-  put(ctx, P, c, r, { g: 'flame', fg: f < 0.5 ? 'o' : 'R', dt: f < 0.3 ? 'W' : 'O' });
+  put(ctx, P, c, r, { bg: 'amber', alpha: 0.12 + 0.08 * f });
+  put(ctx, P, c, r, { g: 'flame', fg: f < 0.5 ? 'blaze' : 'ember', dt: f < 0.3 ? 'gold' : 'amber' });
   for (let i = 0; i < 3; i++) {
     const k = cycle(step / STEPS, 6, i / 3);
-    put(ctx, P, c + Math.round(k * 1.4), r - 1 - Math.floor(k * 4), { g: k < 0.3 ? 'shade2' : 'shade1', fg: 'y', alpha: 0.6 * (1 - k) });
+    put(ctx, P, c + Math.round(k * 1.4), r - 1 - Math.floor(k * 4), { g: k < 0.3 ? 'shade2' : 'shade1', fg: 'flint', alpha: 0.6 * (1 - k) });
   }
 }
 
 function drawDelver(ctx, P, step) {
   const r = delverRow(step);
-  put(ctx, P, SHAFT, r, { bg: r > GROUND ? 'shaft' : null, g: 'walker', fg: 'Y', dt: 'o' });
-  put(ctx, P, SHAFT + 1, r, { bg: 'O', alpha: 0.18 });
-  put(ctx, P, SHAFT + 1, r, { g: 'dot', fg: 'W' });
+  put(ctx, P, SHAFT, r, { bg: r > GROUND ? 'shaft' : null, g: 'walker', fg: 'bone', dt: 'blaze' });
+  put(ctx, P, SHAFT + 1, r, { bg: 'amber', alpha: 0.18 });
+  put(ctx, P, SHAFT + 1, r, { g: 'dot', fg: 'gold' });
 }
 
 SceneKit.mount({

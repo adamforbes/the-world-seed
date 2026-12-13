@@ -1,6 +1,6 @@
-// Rules page hero: the world of hero-map drawn as a roguelike tile map in the
-// manner of Caves of Qud. Every cell is an 8×12 bitmap glyph in one
-// foreground and one detail colour, shown at 2×.
+// Rules page hero: the world of hero-map drawn as a map of glyph tiles
+// (glyph-kit.js). Every cell is an 8×12 bitmap glyph in one foreground and
+// one detail color, shown at 2×.
 //
 // It plays live on the page and stays quiet until the reader plays with it:
 //   the sea         ripples follow the pointer; a click raises a sea serpent
@@ -19,7 +19,7 @@
 
 (function () {
   const { TAU, wave, cycle, lerp, clamp, smooth, blob } = SceneKit;
-  const { rnd, noise, connector, dirTo, QUD } = GlyphKit;
+  const { rnd, noise, connector, dirTo, INKS } = GlyphKit;
 
   // The world is 1400×788 (all geography below is in these "world" pixels).
   // It sits in the middle of a wider strip of sea so the page can run it as a
@@ -33,14 +33,16 @@
 
   const PALETTES = {
     dark: {
-      ...QUD.dark,
+      ...INKS.dark,
+      deep: '#334660',
       jBg: '#11251a', dBg: '#29230f', fBg: '#25152a', iBg: '#2b2711',
       jBg2: '#0d1d15', dBg2: '#332a12', fBg2: '#1e1123',
       scorch: '#160e0e', ash: '#5a4a44', bolt: '#ffffff', glow: '#7fc8ff', flash: 'rgba(255, 255, 255, 0.14)',
       pulse: 0.2,
     },
     light: {
-      ...QUD.light,
+      ...INKS.light,
+      deep: '#ccd9e8',
       jBg: '#e2ead2', dBg: '#f1e4c1', fBg: '#eedbe8', iBg: '#f0e6be',
       jBg2: '#d6e2c3', dBg2: '#ecdcb0', fBg2: '#e6cfe0',
       scorch: '#d8c8c0', ash: '#9a877e', bolt: '#3b3fb8', glow: '#b3bfff', flash: 'rgba(255, 255, 255, 0.6)',
@@ -125,38 +127,38 @@
   function westTile(x, y, c, r, coast) {
     const n = biomeNoise(x, y), k = clump(x, y), q = rnd('w', c, r), bg = ground('jBg', x, y);
     if (lake.contains(x, y) || RIVER.has(key(c, r))) return { anim: 'water', bg };
-    if (near(x, y, VILLAGE, 50)) return q < 0.6 ? { g: 'hut', fg: 'R', dt: 'w', bg, solid: true } : { g: 'dot', fg: 'w', bg };
-    if (coast) return { g: q < 0.4 ? 'grass' : q < 0.7 ? 'dot' : null, fg: q < 0.4 ? 'g' : 'w', bg };
+    if (near(x, y, VILLAGE, 50)) return q < 0.6 ? { g: 'hut', fg: 'ember', dt: 'loam', bg, solid: true } : { g: 'dot', fg: 'loam', bg };
+    if (coast) return { g: q < 0.4 ? 'grass' : q < 0.7 ? 'dot' : null, fg: q < 0.4 ? 'pine' : 'loam', bg };
     // Groves, with open meadow between them to plant in.
     if (k > 0.62 && n > 0.36 && q > 0.15) {
-      const fg = tone(x + 300, y) > 0.5 ? 'G' : 'g';
-      if (y < HILLS_BELOW) return { g: 'fir', fg, dt: 'w', bg, tree: true };
-      return { g: y < PINES_BELOW + 80 * (k - 0.5) ? 'fir' : 'club', fg, dt: 'w', bg, tree: true };
+      const fg = tone(x + 300, y) > 0.5 ? 'fern' : 'pine';
+      if (y < HILLS_BELOW) return { g: 'fir', fg, dt: 'loam', bg, tree: true };
+      return { g: y < PINES_BELOW + 80 * (k - 0.5) ? 'fir' : 'club', fg, dt: 'loam', bg, tree: true };
     }
-    if (y < HILLS_BELOW && q < 0.3) return { g: 'hill', fg: 'g', bg, solid: true };
-    return { g: q < 0.28 ? 'grass' : q < 0.36 ? 'shade1' : null, fg: 'g', bg };
+    if (y < HILLS_BELOW && q < 0.3) return { g: 'hill', fg: 'pine', bg, solid: true };
+    return { g: q < 0.28 ? 'grass' : q < 0.36 ? 'shade1' : null, fg: 'pine', bg };
   }
 
   function eastTile(x, y, c, r, coast) {
     const n = biomeNoise(x, y), k = clump(x, y), q = rnd('e', c, r);
     const [vc, vr] = cellOf(...VOLCANO), [pc, pr] = cellOf(...PYRAMID);
     if (c === vc && r === vr) return { anim: 'volcano', bg: 'dBg', block: true };
-    if (r === vr && Math.abs(c - vc) <= 2 && c !== vc) return { g: 'mountain', fg: 'r', dt: 'r', bg: 'dBg', block: true };
-    if (r === vr + 1 && Math.abs(c - vc) <= 3) return { g: 'mountain', fg: q < 0.5 ? 'r' : 'w', dt: 'r', bg: 'dBg', block: true };
-    if (c === pc && r === pr) return { g: 'pyramid', fg: 'W', dt: 'r', bg: 'dBg', block: true };
-    if (r === pr && c === pc + 1) return { g: 'ruin', fg: 'w', bg: 'dBg', block: true };
+    if (r === vr && Math.abs(c - vc) <= 2 && c !== vc) return { g: 'mountain', fg: 'rust', dt: 'rust', bg: 'dBg', block: true };
+    if (r === vr + 1 && Math.abs(c - vc) <= 3) return { g: 'mountain', fg: q < 0.5 ? 'rust' : 'loam', dt: 'rust', bg: 'dBg', block: true };
+    if (c === pc && r === pr) return { g: 'pyramid', fg: 'gold', dt: 'rust', bg: 'dBg', block: true };
+    if (r === pr && c === pc + 1) return { g: 'ruin', fg: 'loam', bg: 'dBg', block: true };
     for (const m of MESAS) {
       const [mc, mr] = cellOf(...m);
-      if (r === mr && Math.abs(c - mc) <= 1) return { g: 'mesa', fg: 'r', dt: 'R', bg: 'dBg', block: true };
+      if (r === mr && Math.abs(c - mc) <= 1) return { g: 'mesa', fg: 'rust', dt: 'ember', bg: 'dBg', block: true };
     }
     if (pond.contains(x, y)) return { anim: 'water', bg: 'dBg', block: true };
-    if (pond.contains(x, y, -34)) return { g: 'club', fg: 'G', dt: 'w', bg: 'dBg', block: true };
+    if (pond.contains(x, y, -34)) return { g: 'club', fg: 'fern', dt: 'loam', bg: 'dBg', block: true };
     const bg = ground('dBg', x, y);
-    if (coast) return { g: q < 0.6 ? 'dot' : null, fg: 'W', bg };
-    if (q < 0.04) return { g: 'cactus', fg: 'G', bg, block: true };
-    if (n > 0.58 && k > 0.35) return { g: q < 0.8 ? 'hill' : 'tilde', fg: k > 0.6 ? 'O' : 'W', bg };
-    if (n < 0.36) return { g: 'shade1', fg: k > 0.45 ? 'y' : 'w', bg };
-    return { g: q < 0.45 ? 'dot' : null, fg: 'w', bg };
+    if (coast) return { g: q < 0.6 ? 'dot' : null, fg: 'gold', bg };
+    if (q < 0.04) return { g: 'cactus', fg: 'fern', bg, block: true };
+    if (n > 0.58 && k > 0.35) return { g: q < 0.8 ? 'hill' : 'tilde', fg: k > 0.6 ? 'amber' : 'gold', bg };
+    if (n < 0.36) return { g: 'shade1', fg: k > 0.45 ? 'flint' : 'loam', bg };
+    return { g: q < 0.45 ? 'dot' : null, fg: 'loam', bg };
   }
 
   function southTile(x, y, c, r, coast) {
@@ -164,19 +166,19 @@
     if (TOWERS.some((t) => key(...cellOf(...t)) === key(c, r))) return { anim: 'tower', bg };
     for (const ridge of RIDGES) {
       if (x < ridge.from || x > ridge.to || Math.abs(y - ridge.y(x)) >= 18) continue;
-      if (q < 0.2) return { g: 'hill', fg: 'm', bg };
-      return { g: 'mountain', fg: k > 0.5 ? 'M' : 'm', dt: 'Y', bg };
+      if (q < 0.2) return { g: 'hill', fg: 'plum', bg };
+      return { g: 'mountain', fg: k > 0.5 ? 'orchid' : 'plum', dt: 'bone', bg };
     }
-    if (CRYSTALS.some(([cx, cy, d]) => near(x, y, [cx, cy], d))) return { g: q < 0.5 ? 'crystal' : 'shard', fg: 'C', dt: 'M', bg };
-    if (coast) return { g: q < 0.5 ? 'grass' : null, fg: 'm', bg };
-    if (n > 0.55 && k > 0.5) return { g: 'mush', fg: k > 0.65 ? 'M' : 'm', dt: 'y', bg };
-    return { g: q < 0.25 ? 'grass' : q < 0.4 ? 'dot' : q < 0.5 ? 'shade1' : null, fg: 'm', bg };
+    if (CRYSTALS.some(([cx, cy, d]) => near(x, y, [cx, cy], d))) return { g: q < 0.5 ? 'crystal' : 'shard', fg: 'foam', dt: 'orchid', bg };
+    if (coast) return { g: q < 0.5 ? 'grass' : null, fg: 'plum', bg };
+    if (n > 0.55 && k > 0.5) return { g: 'mush', fg: k > 0.65 ? 'orchid' : 'plum', dt: 'flint', bg };
+    return { g: q < 0.25 ? 'grass' : q < 0.4 ? 'dot' : q < 0.5 ? 'shade1' : null, fg: 'plum', bg };
   }
 
   function isleTile(x, y, c, r) {
     const [sc, sr] = cellOf(SEED.x, SEED.y);
     if (c === sc && r === sr) return { anim: 'seed', bg: 'iBg' };
-    return { g: rnd('i', c, r) < 0.5 ? 'dot' : 'grass', fg: rnd('i2', c, r) < 0.5 ? 'W' : 'G', bg: 'iBg' };
+    return { g: rnd('i', c, r) < 0.5 ? 'dot' : 'grass', fg: rnd('i2', c, r) < 0.5 ? 'gold' : 'fern', bg: 'iBg' };
   }
 
   const continents = [[west, westTile, 'west'], [east, eastTile, 'east'], [south, southTile, 'south'], [seedIsle, isleTile, 'isle']];
@@ -193,7 +195,7 @@
         const coast = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dc, dr]) => !landAt(...centre(c + dc, r + dr)));
         grid[r].push({ kind: 'land', region: land[2], c, r, x, y, ...land[1](x, y, c, r, coast) });
       } else if (isletCells.has(key(c, r))) {
-        grid[r].push({ kind: 'land', region: 'islet', c, r, x, y, g: rnd('il', c, r) < 0.5 ? 'club' : 'dot', fg: 'G', dt: 'w', bg: 'iBg' });
+        grid[r].push({ kind: 'land', region: 'islet', c, r, x, y, g: rnd('il', c, r) < 0.5 ? 'club' : 'dot', fg: 'fern', dt: 'loam', bg: 'iBg' });
       } else {
         const s = plate(x, y) + (edgeNoise(x, y) - 0.5) * 0.5;
         grid[r].push({ kind: s < 1 ? 'sea' : 'void', region: s < 1 ? 'sea' : null, c, r, x, y, edge: clamp((1 - s) / 0.5), nz: seaNoise(x, y) });
@@ -269,9 +271,9 @@
   const serpentHead = (s, step) => Math.floor((step - s.born - SERPENT.rise) * SERPENT.speed);
   const serpentGone = (s) => s.born + SERPENT.rise + Math.ceil((s.dive + SERPENT.humps * 2 + 1) / SERPENT.speed);
   const BUILD_STEPS = 9, RUMBLE = 5, RUBBLE_LIFE = 40;
-  const TREES = [{ g: 'fir', fg: 'G' }, { g: 'club', fg: 'g' }, { g: 'fir', fg: 'g' }, { g: 'club', fg: 'G' }];
+  const TREES = [{ g: 'fir', fg: 'fern' }, { g: 'club', fg: 'pine' }, { g: 'fir', fg: 'pine' }, { g: 'club', fg: 'fern' }];
   const BLOOM = { speed: 26, reach: 210 };
-  const PETALS = ['M', 'W', 'R', 'm', 'Y'];
+  const PETALS = ['orchid', 'gold', 'ember', 'plum', 'bone'];
   for (const at of [[250, 470], [420, 310], [330, 590]]) {
     const cell = nearestMeadow(toWest(at));
     state.deer.push({ c: cell.c, r: cell.r, flip: rnd('deer', cell.c) < 0.5, flee: 0, from: null, rest: Math.floor(rnd('rest', cell.c) * 20) });
@@ -524,7 +526,7 @@
       const { c, r, x, y, edge, nz, shore, d } = cell;
       const pulse = pulses.find((p) => Math.abs(d - p.radius) < PULSE_BAND);
       if (pulse && edge > 0.15) {
-        put(ctx, P, c, r, { g: 'approx', fg: 'O', alpha: pulse.fade * clamp(edge * 1.5) });
+        put(ctx, P, c, r, { g: 'approx', fg: 'amber', alpha: pulse.fade * clamp(edge * 1.5) });
         continue;
       }
       // The pointer leaves faint, short rings. A serpent's splash is a bright
@@ -539,7 +541,7 @@
         } else if (rp.strong && dist < radius && rp.age < 4) parted = true;
       }
       if (ring > 0) {
-        put(ctx, P, c, r, { g: strong && ring > 0.5 ? 'approx' : 'tilde', fg: strong && ring > 0.6 ? 'Y' : 'C', alpha: ring * clamp(edge * 2) });
+        put(ctx, P, c, r, { g: strong && ring > 0.5 ? 'approx' : 'tilde', fg: strong && ring > 0.6 ? 'bone' : 'foam', alpha: ring * clamp(edge * 2) });
         continue;
       }
       if (parted) continue;
@@ -548,9 +550,9 @@
       if (shore) v += 0.1;
       if (v < lerp(1.05, 0.34, edge)) continue;
       const alpha = clamp(edge * 2);
-      if (v > 0.76) put(ctx, P, c, r, { g: 'approx', fg: 'C', alpha });
-      else if (v > 0.6) put(ctx, P, c, r, { g: 'tilde', fg: 'c', alpha });
-      else put(ctx, P, c, r, { g: edge < 0.5 && rnd('e', c, r) < 0.5 ? 'shade1' : 'dot', fg: 'K', alpha });
+      if (v > 0.76) put(ctx, P, c, r, { g: 'approx', fg: 'foam', alpha });
+      else if (v > 0.6) put(ctx, P, c, r, { g: 'tilde', fg: 'tide', alpha });
+      else put(ctx, P, c, r, { g: edge < 0.5 && rnd('e', c, r) < 0.5 ? 'shade1' : 'dot', fg: 'deep', alpha });
     }
   }
 
@@ -559,41 +561,41 @@
     for (const [k, t] of state.planted) {
       const cell = cellAt(...k.split(',').map(Number)), age = step - t.born;
       const g = age < 1 ? 'dot' : age < 2 ? 'sprout' : t.g;
-      put(ctx, P, cell.c, cell.r, { bg: cell.bg, g, fg: age < 2 ? 'G' : t.fg, dt: 'w' });
-      if (age >= 2 && age < 5) for (const dc of [-1, 1]) put(ctx, P, cell.c + dc, cell.r, { g: 'dot', fg: 'W', alpha: 1 - (age - 2) / 3 });
+      put(ctx, P, cell.c, cell.r, { bg: cell.bg, g, fg: age < 2 ? 'fern' : t.fg, dt: 'loam' });
+      if (age >= 2 && age < 5) for (const dc of [-1, 1]) put(ctx, P, cell.c + dc, cell.r, { g: 'dot', fg: 'gold', alpha: 1 - (age - 2) / 3 });
     }
     for (const [k, g] of state.growth) {
       const cell = cellAt(...k.split(',').map(Number)), age = step - g.at;
       let tile;
-      if (step >= g.until) tile = { g: 'grass', fg: 'g' };
-      else if (age < 1) tile = { g: 'dot', fg: 'W' };
-      else if (g.kind === 'flower') tile = { g: 'flower', fg: g.petal, dt: 'W' };
-      else if (g.kind === 'sapling' || age < 2) tile = { g: 'sprout', fg: 'G' };
-      else tile = { g: g.g, fg: g.fg, dt: 'w' };
+      if (step >= g.until) tile = { g: 'grass', fg: 'pine' };
+      else if (age < 1) tile = { g: 'dot', fg: 'gold' };
+      else if (g.kind === 'flower') tile = { g: 'flower', fg: g.petal, dt: 'gold' };
+      else if (g.kind === 'sapling' || age < 2) tile = { g: 'sprout', fg: 'fern' };
+      else tile = { g: g.g, fg: g.fg, dt: 'loam' };
       put(ctx, P, cell.c, cell.r, { bg: cell.bg, ...tile });
     }
-    for (const p of state.pyramids) put(ctx, P, p.c, p.r, { bg: cellAt(p.c, p.r).bg, g: 'pyramid', fg: 'W', dt: 'r' });
+    for (const p of state.pyramids) put(ctx, P, p.c, p.r, { bg: cellAt(p.c, p.r).bg, g: 'pyramid', fg: 'gold', dt: 'rust' });
     const job = state.walker.job;
     if (job?.start !== undefined) {
       const done = step - job.start;
-      put(ctx, P, job.c, job.r, { bg: cellAt(job.c, job.r).bg, g: done < 3 ? 'scaffold' : done < 6 ? 'pyrhalf' : 'pyramid', fg: done < 3 ? 'w' : 'W', dt: 'r' });
-      if (done % 2 === 0) put(ctx, P, job.c, job.r - 1, { g: 'star', fg: 'W', alpha: 0.9 });
+      put(ctx, P, job.c, job.r, { bg: cellAt(job.c, job.r).bg, g: done < 3 ? 'scaffold' : done < 6 ? 'pyrhalf' : 'pyramid', fg: done < 3 ? 'loam' : 'gold', dt: 'rust' });
+      if (done % 2 === 0) put(ctx, P, job.c, job.r - 1, { g: 'star', fg: 'gold', alpha: 0.9 });
     }
     for (const site of [...state.queue, ...(job && job.start === undefined ? [job] : [])]) {
-      put(ctx, P, site.c, site.r, { g: 'cross', fg: 'O', alpha: step % 2 ? 0.5 : 0.85 });
+      put(ctx, P, site.c, site.r, { g: 'cross', fg: 'amber', alpha: step % 2 ? 0.5 : 0.85 });
     }
     for (const [k, rb] of state.rubble) {
       const cell = cellAt(...k.split(',').map(Number)), age = step - rb.born;
-      if (age < 14) put(ctx, P, cell.c, cell.r, { bg: 'scorch', g: 'shade2', fg: rnd('ember', k, step) < 0.5 ? 'R' : 'o' });
-      else put(ctx, P, cell.c, cell.r, { bg: cell.bg, g: 'shade1', fg: 'r', alpha: 1 - (age - 14) / (RUBBLE_LIFE - 14) });
+      if (age < 14) put(ctx, P, cell.c, cell.r, { bg: 'scorch', g: 'shade2', fg: rnd('ember', k, step) < 0.5 ? 'ember' : 'blaze' });
+      else put(ctx, P, cell.c, cell.r, { bg: cell.bg, g: 'shade1', fg: 'rust', alpha: 1 - (age - 14) / (RUBBLE_LIFE - 14) });
     }
     for (const [k, s] of state.scorched) {
       const cell = cellAt(...k.split(',').map(Number)), age = step - s.born;
       if (step >= s.heals) {
-        put(ctx, P, cell.c, cell.r, { bg: cell.bg, g: step - s.heals < 3 ? 'dot' : 'grass', fg: 'm' });
+        put(ctx, P, cell.c, cell.r, { bg: cell.bg, g: step - s.heals < 3 ? 'dot' : 'grass', fg: 'plum' });
         continue;
       }
-      const ember = rnd('scorch', k, step) < 0.5 ? 'o' : 'R';
+      const ember = rnd('scorch', k, step) < 0.5 ? 'blaze' : 'ember';
       if (age < 3) put(ctx, P, cell.c, cell.r, { bg: 'scorch', g: 'shade2', fg: ember });
       else if (age < 16) put(ctx, P, cell.c, cell.r, { bg: 'scorch', g: rnd('emb', k) < 0.6 ? 'dot' : 'shade1', fg: ember });
       else put(ctx, P, cell.c, cell.r, { bg: 'scorch', g: 'shade1', fg: 'ash' });
@@ -603,7 +605,7 @@
   function drawPulseOnLand(ctx, P, step) {
     for (const pulse of state.pulses.map((p) => pulseShape(step - p.born))) {
       for (const cell of landCells) {
-        if (cell.anim !== 'seed' && Math.abs(cell.d - pulse.radius) < PULSE_BAND) put(ctx, P, cell.c, cell.r, { bg: 'O', alpha: P.pulse * pulse.fade });
+        if (cell.anim !== 'seed' && Math.abs(cell.d - pulse.radius) < PULSE_BAND) put(ctx, P, cell.c, cell.r, { bg: 'amber', alpha: P.pulse * pulse.fade });
       }
     }
   }
@@ -616,20 +618,20 @@
       if (state.scorched.has(key(c, r))) continue;
       if (anim === 'water') {
         const k = (c * 3 + r * 5 + Math.floor(amb / 3)) % 6;
-        put(ctx, P, c, r, { bg, g: k < 3 ? 'approx' : 'tilde', fg: k % 3 === 0 ? 'B' : 'b' });
+        put(ctx, P, c, r, { bg, g: k < 3 ? 'approx' : 'tilde', fg: k % 3 === 0 ? 'azure' : 'cobalt' });
       } else if (anim === 'volcano') {
-        const dt = erupting ? (step % 2 ? 'W' : 'O') : ['R', 'o', 'R', 'O'][Math.floor(amb / 3) % 4];
-        put(ctx, P, c, r, { bg, g: 'volcano', fg: 'r', dt });
+        const dt = erupting ? (step % 2 ? 'gold' : 'amber') : ['ember', 'blaze', 'ember', 'amber'][Math.floor(amb / 3) % 4];
+        put(ctx, P, c, r, { bg, g: 'volcano', fg: 'rust', dt });
       } else if (anim === 'tower') {
-        put(ctx, P, c, r, { bg, g: 'tower', fg: 'y', dt: rnd('win', c, Math.floor(amb / 9)) < 0.8 ? 'O' : 'w' });
+        put(ctx, P, c, r, { bg, g: 'tower', fg: 'flint', dt: rnd('win', c, Math.floor(amb / 9)) < 0.8 ? 'amber' : 'loam' });
       } else if (anim === 'seed') {
         const lure = state.hover?.region === 'isle' ? 0.35 : 0;
         const glow = clamp(0.35 + 0.3 * wave(amb / (STEPS * 2), 1) + lure + fresh);
         for (let dr = -1; dr <= 1; dr++) for (let dc = -2; dc <= 2; dc++) {
-          if (dr || dc) put(ctx, P, c + dc, r + dr, { bg: 'O', alpha: (P.pulse * (0.3 + 0.7 * glow)) / (Math.abs(dc) + Math.abs(dr)) });
+          if (dr || dc) put(ctx, P, c + dc, r + dr, { bg: 'amber', alpha: (P.pulse * (0.3 + 0.7 * glow)) / (Math.abs(dc) + Math.abs(dr)) });
         }
-        put(ctx, P, c, r, { bg: 'O', alpha: 0.2 + 0.45 * glow });
-        put(ctx, P, c, r, { g: 'seed', fg: 'G', dt: glow > 0.6 ? 'W' : 'O' });
+        put(ctx, P, c, r, { bg: 'amber', alpha: 0.2 + 0.45 * glow });
+        put(ctx, P, c, r, { g: 'seed', fg: 'fern', dt: glow > 0.6 ? 'gold' : 'amber' });
       }
     }
   }
@@ -638,7 +640,7 @@
     const [vc, vr] = cellOf(...VOLCANO);
     for (let i = 0; i < 2; i++) {
       const k = cycle(amb / STEPS, 1, i / 2);
-      put(ctx, P, vc + Math.round(k * 2), vr - 1 - Math.floor(k * 4), { g: k < 0.35 ? 'shade2' : 'shade1', fg: 'y', alpha: 0.6 * (1 - k) });
+      put(ctx, P, vc + Math.round(k * 2), vr - 1 - Math.floor(k * 4), { g: k < 0.35 ? 'shade2' : 'shade1', fg: 'flint', alpha: 0.6 * (1 - k) });
     }
   }
 
@@ -648,11 +650,11 @@
     const age = amb % 18, gen = Math.floor(amb / 18);
     if (age < 6) {
       const a = rnd('spa', gen) * TAU;
-      put(ctx, P, sc + Math.round(Math.cos(a) * 2.5), sr + Math.round(Math.sin(a) * 1.2), { g: age < 2 ? 'star' : 'dot', fg: age < 3 ? 'W' : 'O', alpha: 1 - age / 6 });
+      put(ctx, P, sc + Math.round(Math.cos(a) * 2.5), sr + Math.round(Math.sin(a) * 1.2), { g: age < 2 ? 'star' : 'dot', fg: age < 3 ? 'gold' : 'amber', alpha: 1 - age / 6 });
     }
     for (const s of state.sparks) {
       const k = step - s.born;
-      put(ctx, P, s.c, s.r - (k > 2 ? 1 : 0), { g: k < 3 ? 'star' : 'dot', fg: k < 2 ? 'W' : 'O', alpha: 1 - k / 6 });
+      put(ctx, P, s.c, s.r - (k > 2 ? 1 : 0), { g: k < 3 ? 'star' : 'dot', fg: k < 2 ? 'gold' : 'amber', alpha: 1 - k / 6 });
     }
   }
 
@@ -665,8 +667,8 @@
       const [c, r] = path[i];
       const [nc] = path[clamp(i + (there ? 1 : -1), 0, path.length - 1)];
       const wake = path[clamp(i + (there ? -1 : 1), 0, path.length - 1)];
-      if (wake[0] !== c || wake[1] !== r) put(ctx, P, wake[0], wake[1], { g: 'dot', fg: 'C', alpha: 0.6 });
-      put(ctx, P, c, r, { g: 'boat', fg: 'Y', dt: 'w', flip: nc < c });
+      if (wake[0] !== c || wake[1] !== r) put(ctx, P, wake[0], wake[1], { g: 'dot', fg: 'foam', alpha: 0.6 });
+      put(ctx, P, c, r, { g: 'boat', fg: 'bone', dt: 'loam', flip: nc < c });
     }
   }
 
@@ -677,8 +679,8 @@
     if (s) {
       const age = step - s.born, n = s.path.length, dive = s.dive;
       if (age < SERPENT.rise) {
-        put(ctx, P, s.c, s.r, { g: age % 2 ? 'ring' : 'dot', fg: 'Y' });
-        for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (rnd('bub', s.born, age, dc, dr) < 0.5) put(ctx, P, s.c + dc, s.r + dr, { g: 'dot', fg: 'C' });
+        put(ctx, P, s.c, s.r, { g: age % 2 ? 'ring' : 'dot', fg: 'bone' });
+        for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (rnd('bub', s.born, age, dc, dr) < 0.5) put(ctx, P, s.c + dc, s.r + dr, { g: 'dot', fg: 'foam' });
         return;
       }
       const head = serpentHead(s, step);
@@ -686,15 +688,15 @@
       for (let i = tail - 3; i < tail; i++) {
         if (i < 0 || i >= dive) continue;
         const [c, r] = s.path[i % n];
-        if (isSea(c, r)) put(ctx, P, c, r, { g: 'tilde', fg: 'C', alpha: 0.35 + 0.15 * (i - tail + 3) });
+        if (isSea(c, r)) put(ctx, P, c, r, { g: 'tilde', fg: 'foam', alpha: 0.35 + 0.15 * (i - tail + 3) });
       }
       for (let part = SERPENT.humps; part >= 0; part--) {
         const i = head - part * 2;
         if (i < 0 || i >= dive) continue;
         const [c, r] = s.path[i % n];
         if (!isSea(c, r)) continue;
-        if (part) put(ctx, P, c, r, { g: 'hump', fg: 'G' });
-        else put(ctx, P, c, r, { g: 'head', fg: 'G', flip: s.path[(i + 1) % n][0] < c });
+        if (part) put(ctx, P, c, r, { g: 'hump', fg: 'fern' });
+        else put(ctx, P, c, r, { g: 'head', fg: 'fern', flip: s.path[(i + 1) % n][0] < c });
       }
     }
   }
@@ -706,7 +708,7 @@
       const radius = Math.min((step - b.born) * BLOOM.speed, BLOOM.reach);
       for (const cell of westCells) {
         const d = Math.hypot(cell.x - b.x, (cell.y - b.y) * 1.2);
-        if (Math.abs(d - radius) < 13) put(ctx, P, cell.c, cell.r, { g: rnd('spark', cell.c, cell.r, step) < 0.5 ? 'star' : 'dot', fg: rnd('sparkc', cell.c, step) < 0.5 ? 'W' : 'G', alpha: 1 - radius / (BLOOM.reach * 1.3) });
+        if (Math.abs(d - radius) < 13) put(ctx, P, cell.c, cell.r, { g: rnd('spark', cell.c, cell.r, step) < 0.5 ? 'star' : 'dot', fg: rnd('sparkc', cell.c, step) < 0.5 ? 'gold' : 'fern', alpha: 1 - radius / (BLOOM.reach * 1.3) });
       }
     }
   }
@@ -715,7 +717,7 @@
     for (const d of state.deer) {
       const grazing = rnd('graze', d.c, d.r, Math.floor(step / 6)) < 0.5;
       const g = d.flee > 0 ? (step % 2 ? 'deerRun' : 'deer') : grazing ? 'deerGraze' : 'deer';
-      put(ctx, P, d.c, d.r, { bg: cellAt(d.c, d.r).bg, g, fg: 'w', flip: d.flip });
+      put(ctx, P, d.c, d.r, { bg: cellAt(d.c, d.r).bg, g, fg: 'loam', flip: d.flip });
     }
   }
 
@@ -724,14 +726,14 @@
       const age = step - b.born;
       if (age < 0) continue;
       const [c, r] = cellOf(b.x + b.vx * age, b.y + b.vy * age);
-      put(ctx, P, c, r, { g: (age + Math.floor(b.vx)) % 2 ? 'birdUp' : 'birdDown', fg: 'Y', alpha: clamp((16 - age) / 5) });
+      put(ctx, P, c, r, { g: (age + Math.floor(b.vx)) % 2 ? 'birdUp' : 'birdDown', fg: 'bone', alpha: clamp((16 - age) / 5) });
     }
   }
 
   function drawWalker(ctx, P, step) {
     const w = state.walker;
     const hammering = w.job?.start !== undefined && step % 2 === 0;
-    put(ctx, P, w.c, w.r, { bg: cellAt(w.c, w.r).bg, g: hammering ? 'hammer' : 'walker', fg: 'Y', dt: 'o', flip: w.flip });
+    put(ctx, P, w.c, w.r, { bg: cellAt(w.c, w.r).bg, g: hammering ? 'hammer' : 'walker', fg: 'bone', dt: 'blaze', flip: w.flip });
   }
 
   // Lava spits from the crater, then a bomb arcs onto its pyramid.
@@ -742,11 +744,11 @@
       if (age < RUMBLE + 2) {
         // A fountain of lava over the crater, then the bomb leaves it.
         const height = Math.min(age + 1, 3);
-        put(ctx, P, vc, vr, { bg: 'O', alpha: 0.35 });
-        for (let up = 1; up <= height; up++) put(ctx, P, vc, vr - up, { g: up === height ? 'flame' : 'shade2', fg: 'R', dt: 'W' });
+        put(ctx, P, vc, vr, { bg: 'amber', alpha: 0.35 });
+        for (let up = 1; up <= height; up++) put(ctx, P, vc, vr - up, { g: up === height ? 'flame' : 'shade2', fg: 'ember', dt: 'gold' });
         for (let i = 0; i < 4; i++) {
           const dc = Math.round((rnd('spit', e.born, age, i) - 0.5) * 5), up = 1 + Math.floor(rnd('spitup', e.born, age, i) * 3);
-          put(ctx, P, vc + dc, vr - up, { g: i % 2 ? 'dot' : 'star', fg: i ? 'o' : 'W' });
+          put(ctx, P, vc + dc, vr - up, { g: i % 2 ? 'dot' : 'star', fg: i ? 'blaze' : 'gold' });
         }
       }
       if (age < RUMBLE || e.landed) continue;
@@ -755,17 +757,17 @@
       const at = (u) => cellOf(lerp(x0, x1, u), Math.max(34, lerp(y0, y1, u) - lift * 4 * u * (1 - u)));
       for (let k = 2; k >= 1; k--) {
         const u = (age - RUMBLE - k) / e.flight;
-        if (u >= 0) put(ctx, P, ...at(u), { g: 'dot', fg: 'R', alpha: 1 - k * 0.35 });
+        if (u >= 0) put(ctx, P, ...at(u), { g: 'dot', fg: 'ember', alpha: 1 - k * 0.35 });
       }
-      put(ctx, P, ...at(clamp((age - RUMBLE) / e.flight)), { g: 'bomb', fg: 'R', dt: 'W' });
+      put(ctx, P, ...at(clamp((age - RUMBLE) / e.flight)), { g: 'bomb', fg: 'ember', dt: 'gold' });
     }
     for (const b of state.blasts) {
       // A splash of lava: the pyramid's cell, then flames thrown outward.
       const age = step - b.born, reach = Math.min(age + 1, 2);
-      put(ctx, P, b.c, b.r, { g: age < 2 ? 'star' : 'flame', fg: 'R', dt: 'W' });
+      put(ctx, P, b.c, b.r, { g: age < 2 ? 'star' : 'flame', fg: 'ember', dt: 'gold' });
       for (const [dc, dr] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-2, 0], [2, 0]]) {
         if (Math.abs(dc) > reach || age === 0) continue;
-        put(ctx, P, b.c + dc, b.r + dr, { g: Math.abs(dc) === 2 ? 'dot' : 'flame', fg: rnd('blast', b.born, age, dc, dr) < 0.5 ? 'R' : 'o', dt: 'W', alpha: 1 - age / 5 });
+        put(ctx, P, b.c + dc, b.r + dr, { g: Math.abs(dc) === 2 ? 'dot' : 'flame', fg: rnd('blast', b.born, age, dc, dr) < 0.5 ? 'ember' : 'blaze', dt: 'gold', alpha: 1 - age / 5 });
       }
     }
   }
@@ -778,21 +780,21 @@
     const blink = step % 2 === 0;
     if (h.region === 'west') {
       // A seed of the bloom, twinkling where it'll land.
-      put(ctx, P, h.c, h.r, { g: blink ? 'star' : 'sprout', fg: blink ? 'W' : 'G', alpha: 0.9 });
+      put(ctx, P, h.c, h.r, { g: blink ? 'star' : 'sprout', fg: blink ? 'gold' : 'fern', alpha: 0.9 });
     } else if (h.region === 'east' && buildable(h.c, h.r)) {
-      put(ctx, P, h.c, h.r, { g: 'pyramid', fg: 'W', dt: 'r', alpha: 0.35 });
+      put(ctx, P, h.c, h.r, { g: 'pyramid', fg: 'gold', dt: 'rust', alpha: 0.35 });
     } else if (h.region === 'south') {
       const top = Math.max(1, h.r - 9);
-      for (const [c, r] of cloudCells(h.c, top)) put(ctx, P, c, r, { g: 'cloud', fg: 'y', alpha: 0.55 });
-      for (let r = top + 1; r < h.r - 1; r++) put(ctx, P, h.c, r, { g: 'vdash', fg: 'y', alpha: (r + step) % 2 ? 0.25 : 0.5 });
+      for (const [c, r] of cloudCells(h.c, top)) put(ctx, P, c, r, { g: 'cloud', fg: 'flint', alpha: 0.55 });
+      for (let r = top + 1; r < h.r - 1; r++) put(ctx, P, h.c, r, { g: 'vdash', fg: 'flint', alpha: (r + step) % 2 ? 0.25 : 0.5 });
       // Brackets that keep closing in on the target, as if locking on.
-      const k = [3, 2, 1, 1][step % 4], fg = k === 1 ? 'R' : 'o';
+      const k = [3, 2, 1, 1][step % 4], fg = k === 1 ? 'ember' : 'blaze';
       put(ctx, P, h.c - k, h.r - k, { g: 'brTL', fg });
       put(ctx, P, h.c + k, h.r - k, { g: 'brTR', fg });
       put(ctx, P, h.c - k, h.r + k, { g: 'brBL', fg });
       put(ctx, P, h.c + k, h.r + k, { g: 'brBR', fg });
-      put(ctx, P, h.c, h.r, { bg: 'R', alpha: blink ? 0.12 : 0.22 });
-      put(ctx, P, h.c, h.r, { g: 'cross', fg: 'R' });
+      put(ctx, P, h.c, h.r, { bg: 'ember', alpha: blink ? 0.12 : 0.22 });
+      put(ctx, P, h.c, h.r, { g: 'cross', fg: 'ember' });
     }
   }
 
@@ -842,10 +844,10 @@
         ctx.fillStyle = P.flash;
         ctx.fillRect(-SHIFT, 0, W, H);
       }
-      if (age <= 4) for (const [c, r] of cloudCells(s.c, top)) put(ctx, P, c, r, { g: 'cloud', fg: age === 0 ? 'bolt' : 'y', alpha: 1 - age / 5 });
+      if (age <= 4) for (const [c, r] of cloudCells(s.c, top)) put(ctx, P, c, r, { g: 'cloud', fg: age === 0 ? 'bolt' : 'flint', alpha: 1 - age / 5 });
       if (age <= 2) {
         const bolt = boltCells(s, age, top);
-        // A bright core in a coloured halo.
+        // A bright core in a colored halo.
         for (const b of bolt) put(ctx, P, b.c, b.r, { bg: 'glow', alpha: age === 2 ? 0.12 : 0.28 });
         for (const b of bolt) put(ctx, P, b.c, b.r, { g: connector(b.dirs, 6), fg: 'glow', alpha: age === 2 ? 0.5 : 1 });
         for (const b of bolt) put(ctx, P, b.c, b.r, { g: connector(b.dirs, 2), fg: 'bolt', alpha: age === 2 ? 0.5 : 1 });
@@ -858,7 +860,7 @@
         for (let i = 0; i < 10; i++) {
           const a = rnd('debris', s.born, i) * TAU, dist = (age - 0.5) * (1 + rnd('speed', s.born, i));
           put(ctx, P, s.c + Math.round(Math.cos(a) * dist * 1.4), s.r + Math.round(Math.sin(a) * dist * 0.9), {
-            g: age < 3 ? 'star' : 'dot', fg: rnd('chip', s.born, i) < 0.5 ? 'M' : 'W', alpha: 1 - (age - 1) / 5,
+            g: age < 3 ? 'star' : 'dot', fg: rnd('chip', s.born, i) < 0.5 ? 'orchid' : 'gold', alpha: 1 - (age - 1) / 5,
           });
         }
       }
